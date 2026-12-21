@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Trash2, ShoppingBasket } from "lucide-react";
+import { Trash2, ShoppingBasket, Minus, Plus, Printer } from "lucide-react";
+import { Photo } from "./market";
 import {
   api,
   rp,
@@ -37,7 +38,9 @@ export function Planner({
     [retry, refresh] = useState(0),
     [title, name] = useState("Belanja mingguan"),
     [lists, stored] = useState<List[]>([]),
-    [target, edit] = useState("");
+    [target, edit] = useState(""),
+    [listError, setListError] = useState(false),
+    [saving, setSaving] = useState(false);
   const valid = (s: string) => /^[1-9]\d{0,8}$/.test(s);
   const ok =
     items.length &&
@@ -55,7 +58,7 @@ export function Planner({
       .map(([merchantId, amountIdr]) => ({ merchantId, amountIdr })),
   });
   useEffect(() => {
-    if (!comparing || !ok) return;
+    if (!ok) return;
     let live = true;
     set(undefined);
     fail("");
@@ -68,7 +71,7 @@ export function Planner({
           .catch((e) => {
             if (live) fail(e.message);
           }),
-      250,
+      420,
     );
     return () => {
       live = false;
@@ -76,11 +79,22 @@ export function Planner({
     };
   }, [payload, comparing, ok, retry, catalog.prices]);
   useEffect(() => {
+    let live = true;
     if (user)
-      api<List[]>("shopping-lists?limit=100")
-        .then(stored)
-        .catch((e) => fail(e.message));
-  }, [user]);
+      api<List[]>("shopping-lists?limit=100", "GET", undefined, undefined, true)
+        .then((data) => {
+          if (live) {
+            stored(data);
+            setListError(false);
+          }
+        })
+        .catch(() => {
+          if (live) setListError(true);
+        });
+    return () => {
+      live = false;
+    };
+  }, [user, retry]);
   const product = (id: string) => catalog.products.find((p) => p.id === id);
   if (!items.length)
     return (
@@ -93,79 +107,166 @@ export function Planner({
         </Link>
       </section>
     );
+  const first = result?.completeOptions[0];
+  const change = (index: number, quantityBase: string) =>
+    save(
+      items.map((item, i) => (i === index ? { ...item, quantityBase } : item)),
+    );
   if (!comparing)
     return (
-      <section className="narrow">
+      <section className="planner">
         <div className="heading">
           <h1>Daftar belanja</h1>
           <Link href="/harga">+ Tambah bahan</Link>
         </div>
-        <div className="box">
-          {items.map((i, index) => (
-            <div className="row" key={i.variantId}>
-              <strong>{product(i.variantId)?.name}</strong>
-              <label className="inline">
-                <input
-                  className="qty"
-                  aria-label={"Jumlah " + product(i.variantId)?.name}
-                  inputMode="numeric"
-                  value={i.quantityBase}
-                  onChange={(e) =>
-                    save(
-                      items.map((j, k) =>
-                        index === k
-                          ? {
-                              ...j,
-                              quantityBase: e.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 9),
-                            }
-                          : j,
-                      ),
-                    )
-                  }
-                />
-                {product(i.variantId)?.unit}
-                <button
-                  className="light"
-                  aria-label={"Hapus " + product(i.variantId)?.name}
-                  onClick={() => save(items.filter((j) => j !== i))}
-                >
-                  <Trash2 size={18} />
-                </button>
-              </label>
-            </div>
-          ))}
-          <label>
-            Anggaran opsional (Rp)
-            <input
-              placeholder="Contoh 150000"
-              inputMode="numeric"
-              value={budget}
-              onChange={(e) =>
-                save(items, e.target.value.replace(/\D/g, "").slice(0, 9))
-              }
-            />
-          </label>
-          {ok ? (
-            <Link className="btn" href="/bandingkan">
-              Bandingkan harga
-            </Link>
-          ) : (
-            <p role="alert">
-              Jumlah dan anggaran yang diisi harus lebih dari nol tanpa awalan
-              nol.
-            </p>
-          )}{" "}
-          <button
-            className="light"
-            onClick={() => {
-              if (confirm("Kosongkan daftar dan anggaran di perangkat ini?"))
-                save([], "");
-            }}
-          >
-            Kosongkan
-          </button>
+        <div className="split plan">
+          <div className="box">
+            <h2>{items.length} bahan</h2>
+            {items.map((i, index) => (
+              <div className="row item" key={i.variantId}>
+                {product(i.variantId) && <Photo p={product(i.variantId)!} />}
+                <label htmlFor={i.variantId}>
+                  {product(i.variantId)?.name} ({product(i.variantId)?.unit})
+                </label>
+                <div className="inline">
+                  <button
+                    aria-label={
+                      "Kurangi 250 " +
+                      product(i.variantId)?.unit +
+                      " " +
+                      product(i.variantId)?.name
+                    }
+                    className="icon"
+                    disabled={Number(i.quantityBase) <= 250}
+                    onClick={() =>
+                      change(index, String(Number(i.quantityBase) - 250))
+                    }
+                  >
+                    <Minus aria-hidden />
+                  </button>
+                  <input
+                    id={i.variantId}
+                    className="qty"
+                    aria-label={"Jumlah " + product(i.variantId)?.name}
+                    inputMode="numeric"
+                    value={i.quantityBase}
+                    onChange={(e) =>
+                      save(
+                        items.map((j, k) =>
+                          index === k
+                            ? {
+                                ...j,
+                                quantityBase: e.target.value
+                                  .replace(/\D/g, "")
+                                  .slice(0, 9),
+                              }
+                            : j,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    aria-label={
+                      "Naikkan 250 " +
+                      product(i.variantId)?.unit +
+                      " " +
+                      product(i.variantId)?.name
+                    }
+                    className="icon"
+                    disabled={Number(i.quantityBase) > 999999749}
+                    onClick={() =>
+                      change(index, String(Number(i.quantityBase) + 250))
+                    }
+                  >
+                    <Plus aria-hidden />
+                  </button>
+                  <button
+                    className="light"
+                    aria-label={"Hapus " + product(i.variantId)?.name}
+                    onClick={() => save(items.filter((j) => j !== i))}
+                  >
+                    <Trash2 size={18} aria-hidden />
+                  </button>
+                </div>
+                {!valid(i.quantityBase) && (
+                  <small role="alert">
+                    Jumlah harus positif tanpa awalan nol.
+                  </small>
+                )}
+              </div>
+            ))}
+            <button className="light" onClick={() => window.print()}>
+              <Printer aria-hidden size={18} />
+              Cetak daftar
+            </button>
+          </div>
+          <div className="box receipt">
+            <h2>Estimasi belanja</h2>
+            <label>
+              Anggaran opsional (Rp)
+              <input
+                placeholder="Contoh 150000"
+                inputMode="numeric"
+                value={budget}
+                onChange={(e) =>
+                  save(items, e.target.value.replace(/\D/g, "").slice(0, 9))
+                }
+              />
+            </label>
+            {ok ? (
+              <div aria-live="polite">
+                {error ? (
+                  <button
+                    className="light"
+                    onClick={() => refresh((n) => n + 1)}
+                  >
+                    {error} Coba lagi
+                  </button>
+                ) : !result ? (
+                  "Menghitung harga per toko…"
+                ) : !first ? (
+                  <p>Belum ada toko dengan harga lengkap.</p>
+                ) : (
+                  <>
+                    <strong className="price">
+                      {rp(first.goodsEstimateIdr)}
+                    </strong>
+                    <p>{first.merchantName} · sebelum ongkos</p>
+                    {first.remainingIdr !== null && (
+                      <p
+                        className={
+                          BigInt(first.remainingIdr) < 0n ? "warn" : "good"
+                        }
+                      >
+                        {BigInt(first.remainingIdr) < 0n
+                          ? "Kurang " + rp(-BigInt(first.remainingIdr))
+                          : "Sisa " + rp(first.remainingIdr)}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : null}
+            {ok ? (
+              <Link className="btn" href="/bandingkan">
+                Bandingkan harga
+              </Link>
+            ) : (
+              <p role="alert">
+                Jumlah dan anggaran yang diisi harus lebih dari nol tanpa awalan
+                nol.
+              </p>
+            )}{" "}
+            <button
+              className="light"
+              onClick={() => {
+                if (confirm("Kosongkan daftar dan anggaran di perangkat ini?"))
+                  save([], "");
+              }}
+            >
+              Kosongkan
+            </button>
+          </div>
         </div>
         {user ? (
           <div className="box">
@@ -195,22 +296,36 @@ export function Planner({
               <input value={title} onChange={(e) => name(e.target.value)} />
             </label>
             <button
-              disabled={!ok || title.trim().length < 2}
+              disabled={
+                saving ||
+                !ok ||
+                title.trim().length < 2 ||
+                title.trim().length > 80
+              }
               onClick={() =>
                 run(async () => {
-                  const row = await api<List>(
-                    "shopping-lists" + (target ? "/" + target : ""),
-                    target ? "PATCH" : "POST",
-                    { items, title, budgetIdr: budget || null },
-                  );
-                  stored([...lists.filter((l) => l.id !== row.id), row]);
-                  edit(row.id);
+                  setSaving(true);
+                  try {
+                    const row = await api<List>(
+                      "shopping-lists" + (target ? "/" + target : ""),
+                      target ? "PATCH" : "POST",
+                      { items, title, budgetIdr: budget || null },
+                    );
+                    stored([...lists.filter((l) => l.id !== row.id), row]);
+                    edit(row.id);
+                  } finally {
+                    setSaving(false);
+                  }
                 }, "Daftar tersimpan.")
               }
             >
-              Simpan daftar
+              {saving ? "Menyimpan…" : "Simpan daftar"}
             </button>
-            {error}
+            {listError && (
+              <button onClick={() => refresh((n) => n + 1)}>
+                Muat ulang daftar tersimpan
+              </button>
+            )}
           </div>
         ) : (
           <Link href="/masuk">Masuk untuk menyimpan ke akun</Link>
@@ -218,8 +333,8 @@ export function Planner({
       </section>
     );
   return (
-    <section className="narrow">
-      <Link href="/belanja">← Edit daftar</Link>
+    <section className="results">
+      <Link href="/belanja">Edit daftar</Link>
       <h1>Perbandingan harga</h1>
       <p>
         {catalog.region.name} · {items.length} bahan{" "}
@@ -261,7 +376,7 @@ export function Planner({
         "Menghitung…"
       ) : (
         [result.completeOptions, result.partialOptions].map((rows, k) => (
-          <div key={k}>
+          <div className="offers" key={k}>
             <h2>
               {k ? "Belum lengkap · tanpa peringkat" : "Harga lengkap"} (
               {rows.length})
@@ -272,7 +387,11 @@ export function Planner({
             {rows.map((o) => (
               <article className="box" key={o.merchantId}>
                 <div className="row">
-                  <h3>{o.merchantName}</h3>
+                  <h3>
+                    <Link href={"/pedagang/" + o.merchantId}>
+                      {o.merchantName}
+                    </Link>
+                  </h3>
                   <strong>
                     {o.matchedCount}/{items.length} bahan
                   </strong>

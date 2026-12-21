@@ -66,6 +66,13 @@ export type Result = {
   basis: string;
 };
 export type Config = { demo: boolean; personas: string[] };
+export function sessionToken() {
+  try {
+    return sessionStorage.getItem("session");
+  } catch {
+    return null;
+  }
+}
 export type Catalog = {
   products: Product[];
   regions: Entry[];
@@ -81,7 +88,7 @@ export async function api<T = unknown>(
   key?: string,
   all = false,
 ): Promise<T> {
-  const token = sessionStorage.getItem("session");
+  const token = sessionToken();
   const res = await fetch("/api/v1/" + path, {
     method,
     cache: "no-store",
@@ -92,10 +99,12 @@ export async function api<T = unknown>(
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(12000),
+  }).catch(() => {
+    throw Error("Koneksi terputus atau server belum merespons. Coba lagi.");
   });
   if (res.status === 204) return undefined as T;
   const obj = await res.json().catch(() => null);
-  if (res.status === 401) {
+  if (res.status === 401 && token && sessionToken() === token) {
     sessionStorage.removeItem("session");
     window.dispatchEvent(new Event("expired"));
   }
@@ -118,15 +127,17 @@ export async function api<T = unknown>(
   return obj.data;
 }
 export const rp = (v: string | bigint | number | null) =>
-  v === null ? "—" : "Rp" + BigInt(v).toLocaleString("id-ID");
+  v === null ? "Belum tersedia" : "Rp" + BigInt(v).toLocaleString("id-ID");
 export const stamp = (v: string) =>
-  new Date(v).toLocaleString("id-ID", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  }) + " WIB";
+  new Date(v)
+    .toLocaleString("id-ID", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    })
+    .replace(/(\d+) (\S+)/, "$1\u00a0$2") + "\u00a0WIB";
 export const source = (s: string) =>
   s === "SYNTHETIC" ? "Simulasi" : s === "MERCHANT" ? "Pedagang" : "Komunitas";
 export const unit = (u: string) => (u === "g" ? "kg" : "liter");
@@ -134,12 +145,18 @@ export const pack = (p: Price) =>
   p.packageQuantityBase === "1000"
     ? unit(p.baseUnit)
     : p.packageQuantityBase + " " + p.baseUnit;
-export function cheapest(prices: Price[]) {
+export function isFresh(p: Price, now = Date.now()) {
+  return (
+    p.freshness === "FRESH" && now - Date.parse(p.observedAt) <= 48 * 3600000
+  );
+}
+export function priceIndex(prices: Price[]) {
   const best = new Map<string, Price>();
+  const coverage = new Map<string, number>();
   const now = Date.now();
   for (const p of prices) {
-    if (p.freshness !== "FRESH" || now - Date.parse(p.observedAt) > 172800000)
-      continue;
+    if (!isFresh(p, now)) continue;
+    coverage.set(p.merchantId, (coverage.get(p.merchantId) ?? 0) + 1);
     const old = best.get(p.variantId);
     if (
       !old ||
@@ -148,6 +165,6 @@ export function cheapest(prices: Price[]) {
     )
       best.set(p.variantId, p);
   }
-  return best;
+  return { best, coverage };
 }
 export type Run = (fn: () => Promise<void>, message?: string) => void;

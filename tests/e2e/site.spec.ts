@@ -1,7 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 const login = async (page: Page, name: string) => {
   await page.goto("/masuk");
-  await page.getByRole("button", { name, exact: true }).click();
+  await page
+    .getByRole("button", {
+      name:
+        name === "Pengguna" ? /^Pengguna Simpan/ : new RegExp("^" + name + " "),
+    })
+    .click();
   await expect(page.getByText("Akun saya")).toBeVisible();
 };
 for (const width of [390, 1366])
@@ -15,7 +20,9 @@ for (const width of [390, 1366])
     await page.getByLabel("Cari bahan pangan").fill("beras");
     await page.getByText("Beras Medium", { exact: true }).click();
     await expect(page.getByText("Riwayat 30 hari")).toBeVisible();
-    await page.getByLabel("Tambah Beras Medium").click();
+    await page
+      .getByRole("button", { name: "Tambah Beras Medium ke daftar" })
+      .click();
     await page.getByRole("navigation").getByText("Daftar Belanja").click();
     await page.getByLabel("Jumlah Beras Medium").fill("500");
     await page.getByLabel("Anggaran opsional").fill("15000");
@@ -35,7 +42,7 @@ for (const width of [390, 1366])
       page.getByText("Melebihi anggaran", { exact: false }),
     ).toBeVisible();
   });
-test("user saves and archives list", async ({ page }) => {
+test("user saves, updates, restores and archives list", async ({ page }) => {
   await login(page, "Pengguna");
   await page.goto("/harga");
   await page.getByLabel("Tambah Beras Medium").click();
@@ -46,9 +53,22 @@ test("user saves and archives list", async ({ page }) => {
   await expect(
     page.getByText("Daftar tersimpan.", { exact: true }),
   ).toBeVisible();
-  await page.goto("/akun");
-  const list = page.locator(".row").filter({ hasText: title });
+  await page.getByLabel("Tutup pesan").click();
+  await page.getByLabel("Tujuan").selectOption({ label: title });
+  await page.getByLabel("Jumlah Beras Medium").fill("1250");
+  await page.getByLabel("Nama daftar").fill(title + " revisi");
+  await page.getByText("Simpan daftar", { exact: true }).click();
+  await expect(
+    page.getByText("Daftar tersimpan.", { exact: true }),
+  ).toBeVisible();
   page.on("dialog", (d) => d.accept());
+  await page.getByText("Kosongkan", { exact: true }).click();
+  await expect(page.getByText("Daftar belanja masih kosong")).toBeVisible();
+  await page.goto("/akun");
+  const list = page.locator(".row").filter({ hasText: title + " revisi" });
+  await list.getByText("Buka", { exact: true }).click();
+  await expect(page.getByLabel("Jumlah Beras Medium")).toHaveValue("1250");
+  await page.goto("/akun/daftar-belanja");
   await list.getByText("Arsipkan").click();
   await expect(list).toHaveCount(0);
 });

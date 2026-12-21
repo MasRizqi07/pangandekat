@@ -1,6 +1,6 @@
 # PanganDekat | Project Documentation
 
-**Version:** 1.1.0 | **Baseline:** 20 Desember 2026 | **Status:** MVP lokal dengan data simulasi · Validasi pilot belum selesai
+**Version:** 1.2.0 | **Baseline:** 20 Desember 2026 | **Status:** MVP lokal dengan data simulasi · Validasi pilot belum selesai
 
 PanganDekat adalah Progressive Web Application berbasis data untuk membantu masyarakat Indonesia membandingkan estimasi harga kebutuhan pokok, merencanakan belanja, dan menemukan opsi belanja lokal yang dapat dipertanggungjawabkan.
 
@@ -86,6 +86,10 @@ Pada komputer ini database sudah diisi. Setelah reboot jalankan `./scripts/local
 
 ### Pengujian fitur
 
+Mulai dari [beranda lokal](http://127.0.0.1:3410/). Pilih wilayah di bagian atas. Gunakan tombol bulan atau matahari untuk mengganti tema. Buka Filter untuk memilih satuan, mengurutkan bahan atau membatasi hasil ke harga terkini. Tekan nama bahan untuk melihat riwayat 30 hari dan menyaring per toko. Tombol tambah memasukkan 1 kg atau 1 liter ke daftar. Untuk jumlah lain, masukkan gram atau mililiter di halaman bahan.
+
+Daftar menghitung ulang estimasi sesudah jeda input. Pilih Cetak daftar untuk mencetak jumlah dan estimasi tanpa formulir akun. Pada mode demo, label simulasi tetap terlihat. Peramban yang memblokir penyimpanan masih dapat membaca katalog. Daftar lokal membutuhkan izin penyimpanan dan masuk membutuhkan penyimpanan sesi.
+
 1. Pilih Surabaya, tambahkan beras dan cabai, buka daftar, ubah gram dan anggaran, bandingkan. Isi ongkos satu toko dan ubah dasar perbandingan. Harga lama atau tidak tersedia menggugurkan total toko.
 2. Masuk sebagai Pengguna untuk menyimpan daftar dan melaporkan harga. Keluar lalu pilih Moderator untuk memeriksa laporan. Pembuat laporan tidak dapat menyetujuinya sendiri.
 3. Pedagang dapat memperbarui harga di toko yang ditugaskan. Admin dapat menarik harga, mengelola wilayah, katalog, toko dan keanggotaan serta melihat cakupan data. Permintaan privasi tercatat di audit dan perlu ditindaklanjuti operator.
@@ -100,9 +104,10 @@ pnpm lint
 pnpm format:check
 pnpm typecheck
 pnpm test
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium webkit
 pnpm test:integration
 pnpm test:e2e
+pnpm exec playwright test --browser=webkit
 pnpm benchmark
 pnpm audit --prod
 ```
@@ -121,6 +126,7 @@ Pemeriksaan mencakup nama dan status privat delapan paket, UTF-8 dokumen baselin
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-22 | Papan harga responsif, tema, riwayat toko, estimasi dan cetak daftar, akses per peran, verifikasi Chromium dan WebKit |
 | 1.1.0 | 2026-12-22 | Local demo, schema, public and authenticated flows, verification and recovery steps |
 | 1.0.1 | 2026-12-21 | Added local workspace structure and verification instructions |
 | 1.0.0 | 2026-12-20 | Initial approved product blueprint translated into implementation documentation |

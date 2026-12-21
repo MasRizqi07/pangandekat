@@ -20,6 +20,21 @@ const routes = new Set([
   "admin/katalog",
   "admin/pedagang",
 ]);
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ path?: string[] }>;
+}) {
+  const [root, slug] = (await params).path ?? [];
+  const title = !root
+    ? "Harga pangan dan daftar belanja"
+    : slug && ["harga", "pedagang"].includes(root)
+      ? root === "harga"
+        ? "Riwayat harga"
+        : "Harga di toko"
+      : (slug || root).replaceAll("-", " ");
+  return { title: title[0].toUpperCase() + title.slice(1) + " | PanganDekat" };
+}
 export default async function Page({
   params,
 }: {

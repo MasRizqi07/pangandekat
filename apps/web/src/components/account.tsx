@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  UserRound,
+  Store,
+  ClipboardCheck,
+  Settings2,
+  Users,
+} from "lucide-react";
+import {
   api,
+  isFresh,
   rp,
   stamp,
   source,
@@ -28,7 +36,7 @@ type Props = {
   user?: User;
   run: Run;
   busy: boolean;
-  save: (a: Item[], b: string) => void;
+  save: (a: Item[], b: string) => boolean;
   path: string;
   reload: () => void;
 };
@@ -70,7 +78,11 @@ export function Account({
     reload();
   };
   const login = async (token: string) => {
-    sessionStorage.setItem("session", token);
+    try {
+      sessionStorage.setItem("session", token);
+    } catch {
+      throw Error("Izinkan penyimpanan sesi di peramban untuk masuk.");
+    }
     reload();
     router.push("/akun");
   };
@@ -83,9 +95,15 @@ export function Account({
       if (review && mod) {
         const data = await api<ReportRow[]>(
           "admin/reports?limit=100&status=" + status,
+          "GET",
+          undefined,
+          undefined,
+          true,
         );
-        const log = await api<Log[]>("admin/audit");
-        const m = admin ? await api<Member[]>("admin/memberships") : [];
+        const [log, m] = await Promise.all([
+          api<Log[]>("admin/audit"),
+          admin ? api<Member[]>("admin/memberships") : [],
+        ]);
         if (live) {
           rows(data);
           audit(log);
@@ -97,8 +115,22 @@ export function Account({
         );
         if (live) pricesFor(data);
       } else {
-        const data = await api<List[]>("shopping-lists?limit=100"),
-          own = await api<ReportRow[]>("price-reports/mine");
+        const [data, own] = await Promise.all([
+          api<List[]>(
+            "shopping-lists?limit=100",
+            "GET",
+            undefined,
+            undefined,
+            true,
+          ),
+          api<ReportRow[]>(
+            "price-reports/mine",
+            "GET",
+            undefined,
+            undefined,
+            true,
+          ),
+        ]);
         if (live) {
           store(data);
           rows(own);
@@ -115,7 +147,7 @@ export function Account({
   }, [version, user, review, admin, mod, status, merchant, seller]);
   if (!user)
     return (
-      <section className="narrow box">
+      <section className="narrow box login">
         <h1>Masuk ke PanganDekat</h1>
         {config.demo ? (
           <>
@@ -123,23 +155,45 @@ export function Account({
               Simulasi lokal dengan akun bersama. Semua perubahan tersimpan di
               database demo. Gunakan data fiktif saja.
             </p>
-            <div className="actions">
-              {config.personas.map((name) => (
-                <button
-                  key={name}
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () =>
-                      login(
-                        (await api<{ token: string }>("demo", "POST", { name }))
-                          .token,
-                      ),
-                    )
-                  }
-                >
-                  {name}
-                </button>
-              ))}
+            <div className="roles">
+              {config.personas.map((name, index) => {
+                const Icon =
+                  [UserRound, Store, ClipboardCheck, Settings2, Users][index] ||
+                  UserRound;
+                return (
+                  <button
+                    key={name}
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () =>
+                        login(
+                          (
+                            await api<{ token: string }>("demo", "POST", {
+                              name,
+                            })
+                          ).token,
+                        ),
+                      )
+                    }
+                  >
+                    <Icon aria-hidden />
+                    <span>
+                      {name}
+                      <small>
+                        {
+                          [
+                            "Simpan daftar dan kirim harga",
+                            "Perbarui harga toko",
+                            "Periksa laporan pembeli",
+                            "Kelola toko, akses, dan katalog",
+                            "Coba akun pembeli kedua",
+                          ][index]
+                        }
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </>
         ) : supabase ? (
@@ -204,7 +258,7 @@ export function Account({
   if ((review && !mod) || (seller && !user.members.length))
     return (
       <section className="box">
-        Akses ditolak. <Link href="/akun">Kembali ke akun</Link>
+        <h1>Akses ditolak</h1> <Link href="/akun">Kembali ke akun</Link>
       </section>
     );
   const mutate = (route: string, method: string, data?: unknown) =>
@@ -265,21 +319,37 @@ export function Account({
   );
   const links = (
     <div className="actions">
-      <Link href="/akun">Akun</Link>
-      <Link href="/akun/daftar-belanja">Daftar tersimpan</Link>
-      <Link href="/akun/laporan">Laporan saya</Link>
-      {!!user.members.length && <Link href="/merchant">Portal pedagang</Link>}
-      {mod && <Link href="/admin">Moderasi</Link>}
+      {[
+        ["/akun", "Akun"],
+        ["/akun/daftar-belanja", "Daftar tersimpan"],
+        ["/akun/laporan", "Laporan saya"],
+        ...(user.members.length ? [["/merchant", "Portal pedagang"]] : []),
+        ...(mod ? [["/admin", "Moderasi"]] : []),
+      ].map(([href, text]) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={path === href ? "page" : undefined}
+        >
+          {text}
+        </Link>
+      ))}
     </div>
   );
   const reportList = (
     <>
-      {!reports.length && <p>Belum ada laporan.</p>}
+      {!reports.length && (
+        <p>
+          {review
+            ? "Tidak ada laporan dengan status ini. Pilih status lain untuk memeriksa keputusan sebelumnya."
+            : "Kirim harga yang Anda lihat di toko. Statusnya akan muncul di sini."}
+        </p>
+      )}
       {reports.map((r) => (
         <article className="box" key={r.id}>
-          <h3>
+          <h2>
             {r.variant.name} · {r.merchant.name}
-          </h3>
+          </h2>
           <p>
             {rp(r.priceIdr)} / {r.packageQuantityBase} {r.variant.unit} ·{" "}
             {stamp(r.observedAt)}
@@ -325,327 +395,361 @@ export function Account({
     .toISOString()
     .slice(0, 16);
   return (
-    <section className="narrow">
+    <section className="workspace">
       {links}
-      {error && <button onClick={update}>{error} Coba lagi</button>}
-      {!ready && !error && <p>Memuat akun…</p>}
-      {review ? (
-        <>
-          <h1>Moderasi laporan</h1>
-          <label>
-            Status
-            <select value={status} onChange={(e) => filter(e.target.value)}>
-              <option value="PENDING">Menunggu</option>
-              <option value="APPROVED">Disetujui</option>
-              <option value="REJECTED">Ditolak</option>
-            </select>
-          </label>
-          {ready && reportList}
-          {admin && (
-            <>
-              <h2>Kelola pedagang</h2>
-              {form(
-                "Berikan akses",
-                <>
-                  {shopField}
-                  <label>
-                    ID pengguna
-                    <input required name="userId" />
-                  </label>
-                </>,
-                (v) =>
-                  mutate(
-                    "admin/merchants/" + merchant + "/memberships",
-                    "POST",
-                    v,
-                  ),
-              )}
-              {members.map((m) => (
-                <div className="row" key={m.id}>
-                  <div>
-                    {m.merchant.name}
-                    <small>{m.userId}</small>
-                  </div>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      mutate("admin/memberships/" + m.id, "PATCH", {
-                        active: !m.active,
-                      })
-                    }
-                  >
-                    {m.active ? "Cabut akses" : "Aktifkan"}
-                  </button>
-                </div>
-              ))}
-              <h2>Kualitas data · {catalog.region.name}</h2>
-              <div className="box">
-                <p>
-                  Pasangan bahan dan toko dengan harga terkini:{" "}
-                  {catalog.prices.filter((p) => p.freshness === "FRESH").length}{" "}
-                  dari {products.length * shops.length}.
-                </p>
-                <p>
-                  Harga lama:{" "}
-                  {catalog.prices.filter((p) => p.freshness === "STALE").length}
-                  . Belum tercatat:{" "}
-                  {products.length * shops.length - catalog.prices.length}.
-                </p>
+      <div>
+        {error && <button onClick={update}>{error} Coba lagi</button>}
+        {!ready && !error && <p>Memuat akun…</p>}
+        {review ? (
+          <>
+            <h1>Moderasi laporan</h1>
+            {admin && (
+              <div className="jump">
+                <a href="#access">Akses toko</a>
+                <a href="#catalog">Katalog</a>
+                <a href="#audit">Audit</a>
               </div>
-              <h2>Katalog dan wilayah</h2>
-              {form(
-                "Tambah bahan",
-                <>
-                  <label>
-                    Nama varian
-                    <input required name="name" />
-                  </label>
-                  <label>
-                    Kategori
-                    <input required name="category" />
-                  </label>
-                  <label>
-                    Satuan
-                    <select name="unit">
-                      <option>g</option>
-                      <option>ml</option>
-                    </select>
-                  </label>
-                </>,
-                (v) => mutate("admin/commodities", "POST", v),
-              )}
-              {form(
-                "Ubah kategori",
-                <>
-                  {productField}
-                  <label>
-                    Kategori baru
-                    <input required name="category" />
-                  </label>
-                </>,
-                (v) => mutate("admin/commodities/" + variant, "PATCH", v),
-              )}
-              {form(
-                "Tambah toko",
-                <label>
-                  Nama toko di {catalog.region.name}
-                  <input name="name" required />
-                </label>,
-                (v) =>
-                  mutate("admin/merchants", "POST", {
-                    ...v,
-                    areaId: catalog.region.id,
-                  }),
-              )}
-              {form(
-                "Tambah wilayah",
-                <label>
-                  Wilayah
-                  <input name="name" required />
-                </label>,
-                (v) => mutate("admin/regions", "POST", v),
-              )}
-              {form(
-                "Perbarui wilayah",
-                <label>
-                  Nama baru untuk {catalog.region.name}
-                  <input name="name" required />
-                </label>,
-                (v) => mutate("admin/regions/" + catalog.region.id, "PATCH", v),
-              )}
-              <details className="box">
-                <summary>Tarik harga</summary>
-                {catalog.prices.map((p) => (
-                  <div key={p.id}>
-                    {form(
-                      "Tarik",
-                      <label>
-                        {p.variantLabel} · {p.merchantName} · {rp(p.priceIdr)} ·{" "}
-                        {stamp(p.observedAt)}
-                        <input
-                          name="reason"
-                          placeholder="Alasan penarikan"
-                          required
-                          minLength={3}
-                        />
-                      </label>,
-                      (v) =>
-                        mutate(
-                          "admin/observations/" + p.id + "/withdraw",
-                          "POST",
-                          v,
-                        ),
-                    )}
+            )}
+            <label>
+              Status
+              <select value={status} onChange={(e) => filter(e.target.value)}>
+                <option value="PENDING">Menunggu</option>
+                <option value="APPROVED">Disetujui</option>
+                <option value="REJECTED">Ditolak</option>
+              </select>
+            </label>
+            {ready && reportList}
+            {admin && (
+              <>
+                <h2 id="access">Kelola pedagang</h2>
+                {form(
+                  "Berikan akses",
+                  <>
+                    {shopField}
+                    <label>
+                      ID pengguna
+                      <input required name="userId" />
+                    </label>
+                  </>,
+                  (v) =>
+                    mutate(
+                      "admin/merchants/" + merchant + "/memberships",
+                      "POST",
+                      v,
+                    ),
+                )}
+                {members.map((m) => (
+                  <div className="row" key={m.id}>
+                    <div>
+                      {m.merchant.name}
+                      <small>{m.userId}</small>
+                    </div>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        mutate("admin/memberships/" + m.id, "PATCH", {
+                          active: !m.active,
+                        })
+                      }
+                    >
+                      {m.active ? "Cabut akses" : "Aktifkan"}
+                    </button>
                   </div>
                 ))}
-              </details>
-            </>
-          )}
-          <details className="box">
-            <summary>Riwayat audit</summary>
-            {logs.map((l) => (
-              <p key={l.id}>
-                {l.action} · {stamp(l.createdAt)} · {l.target} {l.reason}
-              </p>
-            ))}
-          </details>
-        </>
-      ) : seller || path === "/akun/laporan" ? (
-        <>
-          <h1>{seller ? "Portal pedagang" : "Laporan saya"}</h1>
-          {seller && (
-            <Link href={history ? "/merchant/harga" : "/merchant/riwayat"}>
-              {history ? "Perbarui harga" : "Riwayat harga"}
-            </Link>
-          )}
-          {history ? (
-            <>
-              {shopField}
-              {ready &&
-                prices.map((p) => (
-                  <p key={p.id}>
-                    {p.variantLabel} · {rp(p.priceIdr)} /{" "}
-                    {p.packageQuantityBase} {p.baseUnit} ·{" "}
-                    {source(p.sourceKind)} · {stamp(p.observedAt)}{" "}
-                    {p.freshness === "STALE" && "· Perlu pembaruan"}
+                <h2>Kualitas data · {catalog.region.name}</h2>
+                <div className="box">
+                  <p>
+                    Pasangan bahan dan toko dengan harga terkini:{" "}
+                    {catalog.prices.filter((p) => isFresh(p)).length} dari{" "}
+                    {products.length * shops.length}.
                   </p>
-                ))}
-            </>
-          ) : (
-            form(
-              seller ? "Terbitkan harga" : "Kirim laporan",
+                  <p>
+                    Harga lama:{" "}
+                    {catalog.prices.filter((p) => !isFresh(p)).length}. Belum
+                    tercatat:{" "}
+                    {products.length * shops.length - catalog.prices.length}.
+                  </p>
+                </div>
+                <h2 id="catalog">Katalog dan wilayah</h2>
+                <div className="adminForms">
+                  {form(
+                    "Tambah bahan",
+                    <>
+                      <label>
+                        Nama varian
+                        <input required name="name" />
+                      </label>
+                      <label>
+                        Kategori
+                        <input required name="category" />
+                      </label>
+                      <label>
+                        Satuan
+                        <select name="unit">
+                          <option>g</option>
+                          <option>ml</option>
+                        </select>
+                      </label>
+                    </>,
+                    (v) => mutate("admin/commodities", "POST", v),
+                  )}
+                  {form(
+                    "Ubah kategori",
+                    <>
+                      {productField}
+                      <label>
+                        Kategori baru
+                        <input required name="category" />
+                      </label>
+                    </>,
+                    (v) => mutate("admin/commodities/" + variant, "PATCH", v),
+                  )}
+                  {form(
+                    "Tambah toko",
+                    <label>
+                      Nama toko di {catalog.region.name}
+                      <input name="name" required />
+                    </label>,
+                    (v) =>
+                      mutate("admin/merchants", "POST", {
+                        ...v,
+                        areaId: catalog.region.id,
+                      }),
+                  )}
+                  {form(
+                    "Tambah wilayah",
+                    <label>
+                      Wilayah
+                      <input name="name" required />
+                    </label>,
+                    (v) => mutate("admin/regions", "POST", v),
+                  )}
+                  {form(
+                    "Perbarui wilayah",
+                    <label>
+                      Nama baru untuk {catalog.region.name}
+                      <input name="name" required />
+                    </label>,
+                    (v) =>
+                      mutate("admin/regions/" + catalog.region.id, "PATCH", v),
+                  )}
+                </div>
+                <details className="box">
+                  <summary>Tarik harga</summary>
+                  {!catalog.prices.length && (
+                    <p>Belum ada harga yang bisa ditarik di wilayah ini.</p>
+                  )}
+                  {catalog.prices.map((p) => (
+                    <div key={p.id}>
+                      {form(
+                        "Tarik",
+                        <label>
+                          {p.variantLabel} · {p.merchantName} · {rp(p.priceIdr)}{" "}
+                          · {stamp(p.observedAt)}
+                          <input
+                            name="reason"
+                            placeholder="Alasan penarikan"
+                            required
+                            minLength={3}
+                          />
+                        </label>,
+                        (v) =>
+                          mutate(
+                            "admin/observations/" + p.id + "/withdraw",
+                            "POST",
+                            v,
+                          ),
+                      )}
+                    </div>
+                  ))}
+                </details>
+              </>
+            )}
+            <details id="audit" className="box">
+              <summary>Riwayat audit</summary>
+              {ready && !logs.length && (
+                <p>Belum ada perubahan yang tercatat.</p>
+              )}
+              {logs.map((l) => (
+                <p key={l.id}>
+                  {l.action} · {stamp(l.createdAt)} · {l.target} {l.reason}
+                </p>
+              ))}
+            </details>
+          </>
+        ) : seller || path === "/akun/laporan" ? (
+          <>
+            <h1>{seller ? "Portal pedagang" : "Laporan saya"}</h1>
+            {seller && (
+              <Link href={history ? "/merchant/harga" : "/merchant/riwayat"}>
+                {history ? "Perbarui harga" : "Riwayat harga"}
+              </Link>
+            )}
+            {history ? (
               <>
                 {shopField}
-                {productField}
-                <label>
-                  Harga (Rp)
-                  <input
-                    required
-                    name="priceIdr"
-                    pattern="[1-9][0-9]{0,8}"
-                    inputMode="numeric"
-                  />
-                </label>
-                <label>
-                  Isi kemasan ({current?.unit})
-                  <input
-                    required
-                    name="inputQuantity"
-                    defaultValue="1000"
-                    inputMode="numeric"
-                    pattern="[1-9][0-9]{0,5}"
-                  />
-                </label>
-                <label>
-                  Waktu pengamatan (waktu perangkat)
-                  <input
-                    required
-                    name="observedAt"
-                    type="datetime-local"
-                    defaultValue={local}
-                  />
-                </label>
-                {!seller && (
-                  <label>
-                    Catatan tanpa data pribadi
-                    <input name="note" maxLength={300} />
-                  </label>
+                {ready && !prices.length && (
+                  <p>
+                    Toko ini belum menerbitkan harga. Pilih Perbarui harga untuk
+                    memulai.
+                  </p>
                 )}
+                {ready &&
+                  prices.map((p) => (
+                    <p className="box" key={p.id}>
+                      {p.variantLabel} · {rp(p.priceIdr)} /{" "}
+                      {p.packageQuantityBase} {p.baseUnit} ·{" "}
+                      {source(p.sourceKind)} · {stamp(p.observedAt)}{" "}
+                      {!isFresh(p) && "· Perlu pembaruan"}
+                    </p>
+                  ))}
+              </>
+            ) : (
+              form(
+                seller ? "Terbitkan harga" : "Kirim laporan",
+                <>
+                  {shopField}
+                  {productField}
+                  <label>
+                    Harga (Rp)
+                    <input
+                      required
+                      name="priceIdr"
+                      pattern="[1-9][0-9]{0,8}"
+                      inputMode="numeric"
+                    />
+                  </label>
+                  <label>
+                    Isi kemasan ({current?.unit})
+                    <input
+                      required
+                      name="inputQuantity"
+                      defaultValue="1000"
+                      inputMode="numeric"
+                      pattern="[1-9][0-9]{0,5}"
+                    />
+                  </label>
+                  <label>
+                    Waktu pengamatan (waktu perangkat)
+                    <input
+                      required
+                      name="observedAt"
+                      type="datetime-local"
+                      defaultValue={local}
+                    />
+                  </label>
+                  {!seller && (
+                    <label>
+                      Catatan tanpa data pribadi
+                      <input name="note" maxLength={300} />
+                    </label>
+                  )}
+                  <p>
+                    {seller
+                      ? "Harga langsung tampil di katalog."
+                      : "Laporan menunggu moderasi. Unggah bukti dinonaktifkan."}
+                  </p>
+                </>,
+                (v) =>
+                  run(
+                    async () => {
+                      await api(
+                        seller
+                          ? "merchants/" + merchant + "/prices"
+                          : "price-reports",
+                        seller ? "PATCH" : "POST",
+                        {
+                          ...v,
+                          variantId: variant,
+                          ...(!seller ? { merchantId: merchant } : {}),
+                          observedAt: new Date(v.observedAt).toISOString(),
+                          inputUnit: current?.unit,
+                        },
+                        crypto.randomUUID(),
+                      );
+                      update();
+                    },
+                    seller ? "Harga diterbitkan." : "Laporan terkirim.",
+                  ),
+              )
+            )}
+            {!seller && ready && reportList}
+          </>
+        ) : (
+          <>
+            {path === "/akun/daftar-belanja" ? (
+              <h1>Daftar tersimpan</h1>
+            ) : (
+              <div className="box">
+                <h1>Akun saya</h1>
                 <p>
-                  {seller
-                    ? "Harga langsung tampil di katalog."
-                    : "Laporan menunggu moderasi. Unggah bukti dinonaktifkan."}
+                  {user.role} · {user.id}
                 </p>
-              </>,
-              (v) =>
-                run(
-                  async () => {
-                    await api(
-                      seller
-                        ? "merchants/" + merchant + "/prices"
-                        : "price-reports",
-                      seller ? "PATCH" : "POST",
-                      {
-                        ...v,
-                        variantId: variant,
-                        ...(!seller ? { merchantId: merchant } : {}),
-                        observedAt: new Date(v.observedAt).toISOString(),
-                        inputUnit: current?.unit,
-                      },
-                      crypto.randomUUID(),
-                    );
-                    update();
-                  },
-                  seller ? "Harga diterbitkan." : "Laporan terkirim.",
-                ),
-            )
-          )}
-          {!seller && ready && reportList}
-        </>
-      ) : (
-        <>
-          <div className="box">
-            <h1>Akun saya</h1>
-            <p>
-              {user.role} · {user.id}
-            </p>
-            <button
-              onClick={() =>
-                run(async () => {
-                  sessionStorage.removeItem("session");
-                  window.dispatchEvent(new Event("expired"));
-                  if (!config.demo) await supabase?.auth.signOut();
-                  router.push("/");
-                }, "Anda sudah keluar.")
-              }
-            >
-              Keluar
-            </button>
-          </div>
-          <h2>Daftar tersimpan</h2>
-          {ready && !lists.length && (
-            <Link href="/belanja">Buat daftar belanja</Link>
-          )}
-          {lists.map((l) => (
-            <div key={l.id} className="box row">
-              <strong>
-                {l.title} · {l.items.length} bahan
-              </strong>
-              <button
-                onClick={() => {
-                  if (confirm("Ganti daftar di perangkat dengan daftar ini?")) {
-                    save(l.items, l.budgetIdr || "");
-                    router.push("/belanja");
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      sessionStorage.removeItem("session");
+                      window.dispatchEvent(new Event("expired"));
+                      if (!config.demo) await supabase?.auth.signOut();
+                      router.push("/");
+                    }, "Anda sudah keluar.")
                   }
-                }}
-              >
-                Buka
-              </button>
-              <button
-                className="light"
-                onClick={() => {
-                  if (confirm("Arsipkan daftar ini?"))
-                    mutate("shopping-lists/" + l.id, "DELETE");
-                }}
-              >
-                Arsipkan
-              </button>
-            </div>
-          ))}
-          {form(
-            "Ajukan permintaan",
-            <label>
-              Permintaan data pribadi
-              <select name="kind">
-                <option>Akses</option>
-                <option>Koreksi</option>
-                <option>Penghapusan</option>
-              </select>
-            </label>,
-            (v) => mutate("privacy-requests", "POST", v),
-          )}
-        </>
-      )}
+                >
+                  Keluar
+                </button>
+              </div>
+            )}
+            {path !== "/akun/daftar-belanja" && <h2>Daftar tersimpan</h2>}
+            {ready && !lists.length && (
+              <p>
+                Belum ada daftar di akun ini.{" "}
+                <Link href="/belanja">Buat daftar belanja</Link>
+              </p>
+            )}
+            {lists.map((l) => (
+              <div key={l.id} className="box row">
+                <strong>
+                  {l.title} · {l.items.length} bahan
+                </strong>
+                <button
+                  onClick={() => {
+                    if (
+                      confirm("Ganti daftar di perangkat dengan daftar ini?")
+                    ) {
+                      if (save(l.items, l.budgetIdr || ""))
+                        router.push("/belanja");
+                    }
+                  }}
+                >
+                  Buka
+                </button>
+                <button
+                  className="light"
+                  onClick={() => {
+                    if (confirm("Arsipkan daftar ini?"))
+                      mutate("shopping-lists/" + l.id, "DELETE");
+                  }}
+                >
+                  Arsipkan
+                </button>
+              </div>
+            ))}
+            {path === "/akun" &&
+              form(
+                "Ajukan permintaan",
+                <label>
+                  Permintaan data pribadi
+                  <select name="kind">
+                    <option>Akses</option>
+                    <option>Koreksi</option>
+                    <option>Penghapusan</option>
+                  </select>
+                </label>,
+                (v) => mutate("privacy-requests", "POST", v),
+              )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
