@@ -1,6 +1,6 @@
 # PanganDekat | Project Documentation
 
-**Version:** 1.0.1 | **Baseline:** 20 Desember 2026 | **Status:** Pre-discovery · Kerangka monorepo lokal
+**Version:** 1.1.0 | **Baseline:** 20 Desember 2026 | **Status:** MVP lokal dengan data simulasi · Validasi pilot belum selesai
 
 PanganDekat adalah Progressive Web Application berbasis data untuk membantu masyarakat Indonesia membandingkan estimasi harga kebutuhan pokok, merencanakan belanja, dan menemukan opsi belanja lokal yang dapat dipertanggungjawabkan.
 
@@ -55,7 +55,7 @@ Every requirement has an ID, a priority, an acceptance criterion, an owner role,
 
 ## Repository status
 
-Kerangka lokal ini mencakup sebagian PD-007. Implementasi aplikasi menunggu PD-001 hingga PD-006. Mulai dengan wawancara dan peninjauan izin sumber sesuai [Research.md](Research.md) dan [Pilot.md](Pilot.md). Simpan data pribadi dan bukti lapangan di luar Git.
+[Buka aplikasi lokal](http://127.0.0.1:3410) setelah server aktif. Izin pemilik untuk memulai implementasi mendahului PD-001–006. Wawancara, kelayakan sumber, dan uji lapangan masih terbuka sesuai [Research.md](Research.md) dan [Pilot.md](Pilot.md). Jangan memasukkan identitas nyata, data pribadi atau harga resmi ke simulasi.
 
 | Direktori | Tujuan |
 |---|---|
@@ -66,18 +66,61 @@ Kerangka lokal ini mencakup sebagian PD-007. Implementasi aplikasi menunggu PD-0
 | `docs` | Direktori untuk tambahan dokumentasi teknis. Dokumen baseline tetap di root |
 | `infrastructure/docker`, `tests/e2e`, `.github/workflows` | Lokasi untuk Docker, pengujian browser dan CI |
 
-Lingkungan yang diuji menggunakan Node.js 26.12.1 dan pnpm 12.8.1. Jalankan dari root proyek.
+### Menjalankan demo di Windows
+
+Gunakan PowerShell 7, PostgreSQL 18, pnpm 12.8.1 dan Node.js. Pengujian lokal memakai Node.js 26.12.1. Prisma menampilkan peringatan versi sehingga workflow CI menargetkan Node.js 24. Jalankan dari root proyek. Skrip database membuat cluster terpisah di `.private/pg` dan membuat `.env` berisi rahasia acak. Jangan commit kedua lokasi.
+
+Instalasi pertama pada direktori baru
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm check:workspace
+./scripts/local-db.ps1
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
 ```
 
-Pemeriksaan mencakup nama dan status privat delapan paket, UTF-8 dokumen baseline, tujuan tautan Markdown lokal ke berkas Markdown dan inventaris Turbo. Berkas `.gitkeep` mempertahankan direktori kosong di Git. Belum ada server, rute aktif, migrasi, atau perintah untuk menjalankan aplikasi.
+Pada komputer ini database sudah diisi. Setelah reboot jalankan `./scripts/local-db.ps1` lalu `pnpm start` jika build masih ada. Gunakan `pnpm dev` untuk membangun ulang lalu menjalankan kedua server. Next.js ada di port 3410 dan meneruskan /api/v1 ke NestJS di port 3411. PostgreSQL mendengarkan di 127.0.0.1 port 55434. Ketiganya hanya untuk localhost. Hentikan server dari terminal dengan Ctrl+C. Hentikan database khusus ini dengan `& 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .private/pg -m fast stop` setelah server berhenti.
+
+### Pengujian fitur
+
+1. Pilih Surabaya, tambahkan beras dan cabai, buka daftar, ubah gram dan anggaran, bandingkan. Isi ongkos satu toko dan ubah dasar perbandingan. Harga lama atau tidak tersedia menggugurkan total toko.
+2. Masuk sebagai Pengguna untuk menyimpan daftar dan melaporkan harga. Keluar lalu pilih Moderator untuk memeriksa laporan. Pembuat laporan tidak dapat menyetujuinya sendiri.
+3. Pedagang dapat memperbarui harga di toko yang ditugaskan. Admin dapat menarik harga, mengelola wilayah, katalog, toko dan keanggotaan serta melihat cakupan data. Permintaan privasi tercatat di audit dan perlu ditindaklanjuti operator.
+4. Data simulasi mengikuti batas 48 jam. Harga akan kedaluwarsa. Gunakan portal pedagang untuk menambahkan catatan baru. Seed hanya untuk database demo kosong. Semua pengguna lokal berbagi persona dan data. Daftar kerja di perangkat tetap ada setelah keluar, gunakan Kosongkan untuk membersihkannya.
+
+### Verifikasi
+
+Di terminal lain saat server aktif, gunakan database simulasi bersih untuk hasil yang dapat diulang. Tes integrasi dan browser membuat transaksi simulasi termasuk audit, laporan dan penarikan.
+
+```sh
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:integration
+pnpm test:e2e
+pnpm benchmark
+pnpm audit --prod
+```
+
+Build terpisah dengan `pnpm build` ketika server berhenti. Jangan jalankan benchmark berulang dalam satu menit karena pembatas permintaan. `./scripts/restore-local.ps1` menghasilkan dump privat dan database pemulihan baru lalu membandingkan agregat. Simpan hasil pemulihan secara terpisah. Rollback aplikasi dengan kembali ke commit stabil di checkout terpisah, gunakan database hasil restore yang kompatibel, dan uji readiness serta alur inti sebelum pengalihan. Jangan menimpa database asal.
+
+### Batas operasional
+
+Mode simulasi memerlukan LOCAL_DEMO=yes dan DEMO_KEY acak. Jangan mengekspos server demo ke jaringan. Di luar demo, pisahkan database dan rahasia dari semua fixture, nonaktifkan LOCAL_DEMO, atur AUTH_ISSUER ke issuer Supabase Auth dengan JWKS asimetris, serta NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY untuk build web. Template email perlu mengirim kode OTP. Konfigurasi ini dan otorisasi provider belum diuji. Gunakan hanya peran server yang disetujui untuk akses tabel dengan RLS. Jangan pernah menaruh kunci layanan di frontend. Peran lokal pemilik cluster tidak cocok untuk deployment.
+
+`apps/api/src/public.ts` dan `private.ts` memuat rute aktif. Satu produk mewakili satu varian. Cakupan area berdasarkan ID persis. Unggah bukti dinonaktifkan. Kontrak OpenAPI terbitan, persetujuan sumber eksternal, peninjauan keamanan, monitoring eksternal, staging dan rilis masih terbuka.
+
+Pemeriksaan mencakup nama dan status privat delapan paket, UTF-8 dokumen baseline, tujuan tautan Markdown lokal ke berkas Markdown dan inventaris Turbo. Berkas `.gitkeep` mempertahankan direktori kosong di Git.
 
 ## Changelog
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.0 | 2026-12-22 | Local demo, schema, public and authenticated flows, verification and recovery steps |
 | 1.0.1 | 2026-12-21 | Added local workspace structure and verification instructions |
 | 1.0.0 | 2026-12-20 | Initial approved product blueprint translated into implementation documentation |

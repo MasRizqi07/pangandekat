@@ -1,0 +1,38 @@
+name: Local contract and browser checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:55434:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_DEMO: 'yes'
+      DATABASE_URL: postgresql://postgres@127.0.0.1:55434/postgres
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.8.1
+      - run: echo "DEMO_KEY=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:workspace && pnpm lint && pnpm format:check
+      - run: pnpm typecheck && pnpm test && pnpm build
+      - run: pnpm db:migrate && pnpm db:seed
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          pnpm start &
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3410/api/v1/health/ready
+          pnpm test:integration
+          pnpm test:e2e

@@ -1,6 +1,6 @@
 # Overall Development Roadmap | PanganDekat
 
-**Version:** 1.0.0 | **Project owner:** Rizqi | **Status:** Approved concept; implementation not started
+**Version:** 1.0.0 | **Project owner:** Rizqi | **Status:** Local demo implemented 2026-12-22 while M0 field validation remains open. No release approval.
 
 ## 1. Planning assumptions
 
