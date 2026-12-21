@@ -1,0 +1,11 @@
+{
+  "name": "pangandekat",
+  "private": true,
+  "packageManager": "pnpm@12.8.1",
+  "scripts": {
+    "check:workspace": "node scripts/check-workspace.mjs && turbo ls"
+  },
+  "devDependencies": {
+    "turbo": "2.11.17"
+  }
+}
