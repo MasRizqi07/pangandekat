@@ -50,7 +50,10 @@ async function main() {
     logger: ["error", "warn"],
   });
   app.enableShutdownHooks();
-  app.getHttpServer().once("close", () => void db.$disconnect());
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 70000;
+  server.once("close", () => void db.$disconnect());
   app.setGlobalPrefix("api/v1");
   app
     .getHttpAdapter()

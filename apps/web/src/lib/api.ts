@@ -95,19 +95,36 @@ async function request(
   key?: string,
   token = sessionToken(),
 ) {
-  const res = await fetch("/api/v1/" + path, {
-    method,
-    cache: "no-store",
-    headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(key ? { "Idempotency-Key": key } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(12000),
-  }).catch(() => {
+  const signal = AbortSignal.timeout(12000);
+  const send = () =>
+    fetch("/api/v1/" + path, {
+      method,
+      cache: "no-store",
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: JSON.stringify(body),
+      signal,
+    }).catch(() => null);
+  let res = await send();
+  // A proxy can lose its upstream socket between page loads. Replay only
+  // reads, once, within the original deadline and the same tab session.
+  if (
+    method === "GET" &&
+    !signal.aborted &&
+    (!res || [500, 502, 503, 504].includes(res.status)) &&
+    !res?.headers.has("retry-after")
+  ) {
+    await res?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    if (sessionToken() !== token)
+      throw Error("Sesi berubah. Muat ulang halaman.");
+    if (!signal.aborted) res = await send();
+  }
+  if (!res)
     throw Error("Koneksi terputus atau server belum merespons. Coba lagi.");
-  });
   if (res.status === 204) return undefined;
   const obj = await res.json().catch(() => null);
   if (res.status === 401 && token && sessionToken() === token) {

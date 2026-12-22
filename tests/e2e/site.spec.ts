@@ -236,3 +236,25 @@ test("a delayed comparison cannot overwrite the new region", async ({
   await expect(page.getByText("Pasar Pucang", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Toko Sari", { exact: true })).toBeVisible();
 });
+
+test("a transient region proxy failure recovers once without replaying login", async ({
+  page,
+}) => {
+  let signedIn = false,
+    attempts = 0,
+    logins = 0;
+  await page.route("**/api/v1/demo", async (route) => {
+    logins++;
+    const response = await route.fetch();
+    signedIn = true;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/v1/regions", async (route) => {
+    if (signedIn && ++attempts === 1)
+      return route.fulfill({ status: 500, body: "Internal Server Error" });
+    await route.continue();
+  });
+  await login(page, "Pedagang");
+  expect(logins).toBe(1);
+  expect(attempts).toBeGreaterThanOrEqual(2);
+});
