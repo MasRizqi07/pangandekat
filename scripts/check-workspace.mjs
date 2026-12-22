@@ -37,6 +37,7 @@ const documents = [
   "Design",
   "Design_System",
   "Pilot",
+  "MASTER_IMPLEMENTATION_PLAN",
 ];
 let links = 0;
 for (const name of documents) {

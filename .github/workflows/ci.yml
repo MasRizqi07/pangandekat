@@ -30,9 +30,10 @@ jobs:
       - run: pnpm check:workspace && pnpm lint && pnpm format:check
       - run: pnpm typecheck && pnpm test && pnpm build
       - run: pnpm db:migrate && pnpm db:seed
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: |
           pnpm start &
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3410/api/v1/health/ready
           pnpm test:integration
           pnpm test:e2e
+          pnpm exec playwright test --browser=webkit

@@ -21,6 +21,7 @@ export type Price = {
   baseUnit: string;
   observedAt: string;
   freshness: string;
+  freshnessHours: number;
   sourceKind: string;
 };
 export type Item = { variantId: string; quantityBase: string };
@@ -81,14 +82,13 @@ export type Catalog = {
   region: Entry;
   config: Config;
 };
-export async function api<T = unknown>(
+async function request(
   path: string,
   method = "GET",
   body?: unknown,
   key?: string,
-  all = false,
-): Promise<T> {
-  const token = sessionToken();
+  token = sessionToken(),
+) {
   const res = await fetch("/api/v1/" + path, {
     method,
     cache: "no-store",
@@ -102,7 +102,7 @@ export async function api<T = unknown>(
   }).catch(() => {
     throw Error("Koneksi terputus atau server belum merespons. Coba lagi.");
   });
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) return undefined;
   const obj = await res.json().catch(() => null);
   if (res.status === 401 && token && sessionToken() === token) {
     sessionStorage.removeItem("session");
@@ -110,21 +110,38 @@ export async function api<T = unknown>(
   }
   if (!res.ok || !obj)
     throw Error(obj?.error?.message ?? "Layanan tidak tersedia. Coba lagi.");
-  if (all && obj.meta?.nextCursor) {
-    const next = new URLSearchParams(path.split("?")[1]);
-    next.set("cursor", obj.meta.nextCursor);
-    return [
-      ...obj.data,
-      ...(await api<unknown[]>(
-        path.split("?")[0] + "?" + next.toString(),
-        "GET",
-        undefined,
-        undefined,
-        true,
-      )),
-    ] as T;
+  return obj;
+}
+export async function api<T = unknown>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  key?: string,
+  all = false,
+): Promise<T> {
+  const token = sessionToken();
+  let result = await request(path, method, body, key, token);
+  if (!all || !result?.meta?.nextCursor) return result?.data;
+  const rows: unknown[] = [];
+  const [base, search] = path.split("?");
+  const params = new URLSearchParams(search);
+  const seen = new Set<string>();
+  for (;;) {
+    rows.push(...result.data);
+    const cursor = result.meta?.nextCursor;
+    if (!cursor) return rows as T;
+    if (seen.has(cursor) || sessionToken() !== token)
+      throw Error("Data berubah. Muat ulang halaman.");
+    seen.add(cursor);
+    params.set("cursor", cursor);
+    result = await request(
+      base + "?" + params.toString(),
+      "GET",
+      undefined,
+      undefined,
+      token,
+    );
   }
-  return obj.data;
 }
 export const rp = (v: string | bigint | number | null) =>
   v === null ? "Belum tersedia" : "Rp" + BigInt(v).toLocaleString("id-ID");
@@ -146,8 +163,9 @@ export const pack = (p: Price) =>
     ? unit(p.baseUnit)
     : p.packageQuantityBase + " " + p.baseUnit;
 export function isFresh(p: Price, now = Date.now()) {
+  const age = now - Date.parse(p.observedAt);
   return (
-    p.freshness === "FRESH" && now - Date.parse(p.observedAt) <= 48 * 3600000
+    p.freshness === "FRESH" && age >= 0 && age <= p.freshnessHours * 3600000
   );
 }
 export function priceIndex(prices: Price[]) {

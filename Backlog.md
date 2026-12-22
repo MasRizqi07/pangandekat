@@ -3,7 +3,7 @@
 **Version:** 1.0.0 | **Status:** Local implementation in progress. Evidence update 2026-12-22
 
 - PD-001–006 remain open for primary discovery, policy calibration, moderated design validation and review. Owner approved starting the implementation in parallel.
-- PD-007–017 have a runnable local slice. Two local migrations, a synthetic seed, comparison and budget flows are exercised. The CI file has not run remotely. No staging or published OpenAPI verification.
+- PD-007–017 have a runnable local slice. Two local migrations, a synthetic seed, comparison and budget flows are exercised. The [push workflow](https://github.com/MasRizqi07/pangandekat/actions/runs/50860362181) passed for 5d70944. Later changes require their own run. No staging or published OpenAPI verification.
 - PD-018–027 have local role and browser coverage. Provider OTP/JWKS and real devices are unverified. Upload disabled per PD-026.
 - PD-028–032 have local coverage metrics, tests, short benchmark and isolated restore checks only. Pilot evidence, operational review and remote gates remain open.
 - PD-033–034 and later priorities remain gated by pilot consent, sources and deployment. See [README.md](README.md) for reproducible commands.

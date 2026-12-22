@@ -1,6 +1,6 @@
 # Repository Agent Instructions | PanganDekat
 
-These instructions govern contributors once this documentation package is placed in a PanganDekat repository. They do not override the host environment's higher-priority rules. **Current status: documentation only. Do not pretend implementation exists.**
+These instructions govern contributors once this documentation package is placed in a PanganDekat repository. They do not override the host environment's higher-priority rules. **Current status: local MVP with synthetic data. Verify each environment independently.**
 
 ## 1. Read before acting
 

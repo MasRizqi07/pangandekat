@@ -16,6 +16,8 @@ PanganDekat adalah Progressive Web Application berbasis data untuk membantu masy
 
 ## Document map
 
+[Master Implementation Plan](MASTER_IMPLEMENTATION_PLAN.md) · Pelaksanaan Phase 1 dengan data sintetis.
+
 | Document | Authority and purpose |
 |---|---|
 | [Context.md](Context.md) | Canonical project memory and execution instructions |

@@ -126,6 +126,10 @@ summary:hover {
 .offers .box {
   margin: 0;
 }
+.offers .ranking {
+  grid-column: 1/-1;
+  margin: 0;
+}
 .offers h2 {
   grid-column: 1/-1;
 }

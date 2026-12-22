@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -61,9 +61,14 @@ export function Account({
     [members, group] = useState<Member[]>([]),
     [logs, audit] = useState<Log[]>([]),
     [prices, pricesFor] = useState<Price[]>([]);
-  const [merchant, choose] = useState(
-      (seller ? user?.members[0]?.merchant.id : shops[0]?.id) || "",
-    ),
+  const assigned = new Set(user?.members.map((m) => m.merchant.id));
+  const allowedShops = seller ? shops.filter((s) => assigned.has(s.id)) : shops;
+  const lastSubmission = useRef<{ payload: string; key: string } | null>(null);
+  const [selected, choose] = useState(""),
+    merchant =
+      allowedShops.find((s) => s.id === selected)?.id ??
+      allowedShops[0]?.id ??
+      "",
     [variant, select] = useState(products[0]?.id || ""),
     [status, filter] = useState("PENDING"),
     [version, refresh] = useState(0),
@@ -109,6 +114,8 @@ export function Account({
           audit(log);
           group(m);
         }
+      } else if (seller && !merchant) {
+        if (live) pricesFor([]);
       } else if (seller && merchant) {
         const data = await api<Price[]>(
           "merchants/" + merchant + "/price-history",
@@ -261,6 +268,14 @@ export function Account({
         <h1>Akses ditolak</h1> <Link href="/akun">Kembali ke akun</Link>
       </section>
     );
+  if (seller && !merchant)
+    return (
+      <section className="box">
+        <h1>Belum ada toko Anda di wilayah ini</h1>
+        <p>Pilih wilayah tempat toko Anda terdaftar.</p>
+        <Link href="/akun">Kembali ke akun</Link>
+      </section>
+    );
   const mutate = (route: string, method: string, data?: unknown) =>
     run(async () => {
       await api(route, method, data);
@@ -297,7 +312,7 @@ export function Account({
         value={merchant}
         onChange={(e) => choose(e.target.value)}
       >
-        {(seller ? user.members.map((m) => m.merchant) : shops).map((s) => (
+        {allowedShops.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
           </option>
@@ -653,19 +668,27 @@ export function Account({
                 (v) =>
                   run(
                     async () => {
+                      const body = {
+                        ...v,
+                        variantId: variant,
+                        ...(!seller ? { merchantId: merchant } : {}),
+                        observedAt: new Date(v.observedAt).toISOString(),
+                        inputUnit: current?.unit,
+                      };
+                      const payload = JSON.stringify([merchant, body]);
+                      // Preserve the key if the server committed but its response was lost.
+                      if (lastSubmission.current?.payload !== payload)
+                        lastSubmission.current = {
+                          payload,
+                          key: crypto.randomUUID(),
+                        };
                       await api(
                         seller
                           ? "merchants/" + merchant + "/prices"
                           : "price-reports",
                         seller ? "PATCH" : "POST",
-                        {
-                          ...v,
-                          variantId: variant,
-                          ...(!seller ? { merchantId: merchant } : {}),
-                          observedAt: new Date(v.observedAt).toISOString(),
-                          inputUnit: current?.unit,
-                        },
-                        crypto.randomUUID(),
+                        body,
+                        lastSubmission.current.key,
                       );
                       update();
                     },

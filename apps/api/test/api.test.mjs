@@ -56,6 +56,13 @@ test("isolated demo: public comparison, authentication, ownership, membership an
     "POST",
     422,
   );
+  await call(
+    "comparisons",
+    null,
+    { items, regionId: crypto.randomUUID() },
+    "POST",
+    400,
+  );
   const result = await call(
     "comparisons",
     null,
@@ -70,6 +77,19 @@ test("isolated demo: public comparison, authentication, ownership, membership an
   await call("me", "invalid", undefined, "GET", 401);
   const list = await call("shopping-lists", user, { items, title: "Uji API" });
   await call("shopping-lists/" + list.id, other, undefined, "GET", 404);
+  await call("shopping-lists?cursor=" + list.id, other, undefined, "GET", 400);
+  await call("shopping-lists/" + list.id, other, undefined, "DELETE", 404);
+  const another = await call("shopping-lists", user, {
+    items,
+    title: "Halaman kedua",
+  });
+  const ordered = [list.id, another.id].sort();
+  const secondPage = await call(
+    "shopping-lists?limit=1&cursor=" + ordered[0],
+    user,
+  );
+  assert.equal(secondPage[0].id, ordered[1]);
+  await call("shopping-lists/" + another.id, user, undefined, "DELETE", 204);
   await call(
     "shopping-lists/" + list.id + "/budget",
     other,
@@ -85,6 +105,10 @@ test("isolated demo: public comparison, authentication, ownership, membership an
   );
   await call("shopping-lists/" + list.id, user, undefined, "DELETE", 204);
   await call("admin/reports", user, undefined, "GET", 403);
+  await call("admin/memberships", mod, undefined, "GET", 403);
+  await call("admin/audit", seller, undefined, "GET", 403);
+  await call("shopping-lists/" + list.id, user, undefined, "GET", 404);
+  await call("admin/reports", null, undefined, "GET", 401);
   const merchantId = (await call("me", seller)).members.find(
     (m) => m.merchant.areaId === regionId,
   ).merchant.id;
@@ -115,16 +139,84 @@ test("isolated demo: public comparison, authentication, ownership, membership an
     "PATCH",
   );
   await call(route, other, payload, "PATCH", 403);
-  const pub = await call(route, seller, payload, "PATCH");
+  await call(
+    "merchants/" + merchantId + "/price-history",
+    other,
+    undefined,
+    "GET",
+    403,
+  );
+  await call(
+    route,
+    seller,
+    { ...payload, observedAt: new Date(Date.now() + 60000).toISOString() },
+    "PATCH",
+    400,
+  );
+  await call(
+    route,
+    seller,
+    {
+      ...payload,
+      observedAt: new Date(Date.now() - 31 * 86400000).toISOString(),
+    },
+    "PATCH",
+    400,
+  );
+  const publishKey = crypto.randomUUID();
+  const publish = () => call(route, seller, payload, "PATCH", 200, publishKey);
+  const [pub, replay] = await Promise.all([publish(), publish()]);
+  assert.equal(pub.id, replay.id);
+  assert.equal(pub.packageQuantityBase, 1000);
+  const latest = async () =>
+    (
+      await call(
+        "prices?regionId=" +
+          regionId +
+          "&variantId=" +
+          variantId +
+          "&merchantId=" +
+          merchantId,
+      )
+    )[0];
+  assert.equal((await latest()).id, pub.id);
+  await call(
+    route,
+    seller,
+    { ...payload, priceIdr: "1000" },
+    "PATCH",
+    409,
+    publishKey,
+  );
+  await call(
+    "admin/observations/" + pub.id + "/withdraw",
+    user,
+    { reason: "Uji akses" },
+    "POST",
+    403,
+  );
   const withdraw = (id) =>
     call("admin/observations/" + id + "/withdraw", admin, {
       reason: "Selesai uji lokal",
     });
   await withdraw(pub.id);
+  assert.notEqual((await latest())?.id, pub.id);
+  const own = await call("price-reports", mod, { ...payload, merchantId });
+  await call(
+    "admin/reports/" + own.id + "/approve",
+    mod,
+    { reason: "Uji sendiri" },
+    "POST",
+    403,
+  );
+  await call("admin/reports/" + own.id + "/reject", admin, {
+    reason: "Selesai uji",
+  });
   const key = crypto.randomUUID(),
     data = { ...payload, merchantId };
   const submit = () => call("price-reports", user, data, "POST", 201, key);
-  const pending = await submit();
+  const [pending, retried] = await Promise.all([submit(), submit()]);
+  assert.equal(pending.id, retried.id);
   assert.equal((await submit()).id, pending.id);
   await call(
     "price-reports",
@@ -168,4 +260,59 @@ test("isolated demo: public comparison, authentication, ownership, membership an
     reason: "Ditolak untuk pengujian",
   });
   assert.deepEqual(await history(), before);
+});
+
+test("cursor pagination preserves order and rejects unrelated anchors", async () => {
+  assert.ok((await call("config")).demo);
+  const regionId = (await call("regions")).find(
+    (r) => r.name === "Surabaya",
+  ).id;
+  const variantId = (await call("commodities"))[0].id;
+  const mod = (await call("demo", null, { name: "Moderator" })).token;
+  for (const path of [
+    "commodities?",
+    "merchants?regionId=" + regionId + "&",
+    "prices?regionId=" + regionId + "&",
+    "prices/history?regionId=" + regionId + "&variantId=" + variantId + "&",
+    "admin/reports?status=REJECTED&",
+  ]) {
+    const token = path.startsWith("admin") ? mod : null;
+    const expected = await call(path + "limit=100", token);
+    assert.ok(expected.length >= 2, path);
+    let cursor = "";
+    const ids = [];
+    do {
+      const r = await fetch(
+        url + path + "limit=1" + (cursor ? "&cursor=" + cursor : ""),
+        { headers: token ? { Authorization: "Bearer " + token } : {} },
+      );
+      assert.equal(r.status, 200, path);
+      const { data, meta } = await r.json();
+      assert.equal(data.length, 1);
+      ids.push(data[0].id);
+      assert.ok(ids.length <= expected.length);
+      cursor = meta.nextCursor;
+    } while (cursor);
+    assert.deepEqual(
+      ids,
+      expected.map((x) => x.id),
+      path,
+    );
+    await call(
+      path + "cursor=" + crypto.randomUUID(),
+      token,
+      undefined,
+      "GET",
+      400,
+    );
+  }
+  const otherRegion = (await call("regions")).find((r) => r.id !== regionId);
+  const anchor = (await call("prices?regionId=" + regionId))[0].id;
+  await call(
+    "prices?regionId=" + otherRegion.id + "&cursor=" + anchor,
+    null,
+    undefined,
+    "GET",
+    400,
+  );
 });
