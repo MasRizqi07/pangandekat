@@ -168,6 +168,7 @@ test("isolated demo: public comparison, authentication, ownership, membership an
   const [pub, replay] = await Promise.all([publish(), publish()]);
   assert.equal(pub.id, replay.id);
   assert.equal(pub.packageQuantityBase, 1000);
+  assert.equal(pub.observedAt, payload.observedAt);
   const latest = async () =>
     (
       await call(

@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { Guard } from "./modules/auth/session";
 import { PublicApi } from "./public";
 import { PrivateApi } from "./private";
-import { demo } from "./db";
+import { db, demo, identity, verifyClock } from "./db";
 @Module({ controllers: [PublicApi, PrivateApi], providers: [Guard] })
 class App {}
 const errors: Record<number, string> = {
@@ -32,10 +32,25 @@ function fail(res: Response, status: number) {
   });
 }
 async function main() {
+  await verifyClock();
+  const port = Number(process.env.PORT ?? 3411);
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw Error("Invalid PORT");
+  if (
+    !demo &&
+    ((await db.profile.findUnique({ where: { id: identity(0) } })) ||
+      (await db.price.findFirst({
+        where: { sourceKind: "SYNTHETIC" },
+        select: { id: true },
+      })))
+  )
+    throw Error("Refusing to serve a demo database outside demo mode");
   const app = await NestFactory.create(App, {
     bodyParser: false,
     logger: ["error", "warn"],
   });
+  app.enableShutdownHooks();
+  app.getHttpServer().once("close", () => void db.$disconnect());
   app.setGlobalPrefix("api/v1");
   app
     .getHttpAdapter()
@@ -56,7 +71,8 @@ async function main() {
         console.log(
           JSON.stringify({
             requestId: res.locals.id,
-            path: req.route?.path,
+            method: req.method,
+            path: req.route?.path ?? "unmatched",
             status: res.statusCode,
             ms: Date.now() - start,
           }),
@@ -113,6 +129,15 @@ async function main() {
       fail(ctx.switchToHttp().getResponse<Response>(), status);
     },
   });
-  await app.listen(3411, "127.0.0.1");
+  await app.listen(
+    port,
+    !demo && process.env.BIND_PUBLIC === "yes" ? "0.0.0.0" : "127.0.0.1",
+  );
 }
-void main();
+void main().catch(() => {
+  console.error(
+    "API startup failed. Check configuration, database migrations and port.",
+  );
+  process.exitCode = 1;
+  void db.$disconnect();
+});

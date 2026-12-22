@@ -211,14 +211,15 @@ export function Account({
                 if (!supabase) return;
                 if (!sent) {
                   const { error } = await supabase.auth.signInWithOtp({
-                    email,
+                    email: email.trim(),
+                    options: { shouldCreateUser: false },
                   });
                   if (error) throw error;
                   send(true);
                 } else {
                   const { data, error } = await supabase.auth.verifyOtp({
-                    email,
-                    token: code,
+                    email: email.trim(),
+                    token: code.trim(),
                     type: "email",
                   });
                   if (error || !data.session)
@@ -232,17 +233,25 @@ export function Account({
               Email
               <input
                 type="email"
+                autoComplete="email"
                 required
                 disabled={sent}
                 value={email}
                 onChange={(e) => address(e.target.value)}
               />
             </label>
+            <p>
+              {sent
+                ? "Jika email terdaftar, periksa kode masuk di kotak masuk Anda."
+                : "Masuk dengan email undangan pilot. Setelah sesi berakhir, minta kode baru."}
+            </p>
             {sent && (
               <label>
                 Kode dari email
                 <input
                   required
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
                   value={code}
                   onChange={(e) => otp(e.target.value)}
                 />

@@ -124,6 +124,10 @@ Mode simulasi memerlukan LOCAL_DEMO=yes dan DEMO_KEY acak. Jangan mengekspos ser
 
 Pemeriksaan mencakup nama dan status privat delapan paket, UTF-8 dokumen baseline, tujuan tautan Markdown lokal ke berkas Markdown dan inventaris Turbo. Berkas `.gitkeep` mempertahankan direktori kosong di Git.
 
+## Pilot checks
+
+[Staging and synthetic workload](docs/runbooks/pilot-readiness.md)
+
 ## Changelog
 
 | Version | Date | Change |

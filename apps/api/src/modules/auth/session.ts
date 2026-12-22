@@ -5,23 +5,22 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
-import { SignJWT, createRemoteJWKSet, jwtVerify } from "jose";
+import { SignJWT, jwtVerify } from "jose";
 import type { Request } from "express";
 import { db, demo, identity, personas } from "../../db";
 import { uuid } from "../shopping/compare";
-const issuer = demo ? "local-pangandekat" : process.env.AUTH_ISSUER;
-if (!issuer || (!demo && !issuer.startsWith("https://")))
-  throw Error("Configure Supabase issuer");
-const key = new TextEncoder().encode(process.env.DEMO_KEY);
-const keys = demo
+import { authIssuer, providerVerifier } from "./verify";
+const issuer = "local-pangandekat";
+const key = demo ? new TextEncoder().encode(process.env.DEMO_KEY) : null;
+const verify = demo
   ? null
-  : createRemoteJWKSet(new URL(issuer + "/.well-known/jwks.json"));
+  : providerVerifier(authIssuer(process.env.AUTH_ISSUER));
 export async function login(name: string) {
-  if (!demo || !personas.includes(name)) throw new ForbiddenException();
+  if (!key || !personas.includes(name)) throw new ForbiddenException();
   return {
     token: await new SignJWT({})
       .setSubject(identity(personas.indexOf(name)))
-      .setIssuer("local-pangandekat")
+      .setIssuer(issuer)
       .setAudience("authenticated")
       .setExpirationTime("1h")
       .setProtectedHeader({ alg: "HS256" })
@@ -37,18 +36,16 @@ export class Guard implements CanActivate {
     if (!token) throw new UnauthorizedException();
     let id: string;
     try {
-      const opts = {
-        issuer,
-        audience: "authenticated",
-        requiredClaims: ["exp", "sub"],
-      };
-      const { payload } = keys
-        ? await jwtVerify(token, keys, {
-            ...opts,
-            algorithms: ["ES256", "RS256"],
-          })
-        : await jwtVerify(token, key, { ...opts, algorithms: ["HS256"] });
-      id = uuid.parse(payload.sub);
+      if (verify) id = await verify(token);
+      else if (key) {
+        const { payload } = await jwtVerify(token, key, {
+          issuer,
+          audience: "authenticated",
+          requiredClaims: ["exp", "sub"],
+          algorithms: ["HS256"],
+        });
+        id = uuid.parse(payload.sub);
+      } else throw new UnauthorizedException();
     } catch {
       throw new UnauthorizedException();
     }

@@ -42,17 +42,23 @@ const latest = (
   scope?: string[],
   window?: { cursor?: string; limit: number },
 ) => db.$queryRaw<Row[]>`
- WITH current_prices AS (SELECT DISTINCT ON (p."merchantId",p."variantId") p.*,
- json_build_object('name',s.name) AS merchant,
+ WITH current_prices AS (
+ SELECT p.*, json_build_object('name',s.name) AS merchant,
  json_build_object('name',v.name,'unit',v.unit) AS variant
- FROM "Price" p JOIN "Shop" s ON s.id=p."merchantId"
- JOIN "Product" v ON v.id=p."variantId"
- WHERE p.withdrawn IS NULL AND p."observedAt" <= CURRENT_TIMESTAMP AND s.active AND s."areaId"=${regionId}::uuid
- ${demo ? Prisma.empty : Prisma.sql`AND p."sourceKind" <> 'SYNTHETIC'`}
+ FROM "Shop" s CROSS JOIN "Product" v
+ CROSS JOIN LATERAL (
+   SELECT price.* FROM "Price" price
+   WHERE price."merchantId"=s.id AND price."variantId"=v.id
+     AND price.withdrawn IS NULL AND price."observedAt" <= CURRENT_TIMESTAMP
+     ${demo ? Prisma.empty : Prisma.sql`AND price."sourceKind" <> 'SYNTHETIC'`}
+   ORDER BY price."observedAt" DESC,price."createdAt" DESC,price.id DESC
+   LIMIT 1
+ ) p
+ WHERE s.active AND s."areaId"=${regionId}::uuid
  ${merchantId ? Prisma.sql`AND s.id=${merchantId}::uuid` : Prisma.empty}
  ${variantId ? Prisma.sql`AND v.id=${variantId}::uuid` : Prisma.empty}
  ${scope ? Prisma.sql`AND v.id=ANY(${scope}::uuid[])` : Prisma.empty}
- ORDER BY p."merchantId",p."variantId",p."observedAt" DESC,p."createdAt" DESC,p.id DESC)
+ )
  SELECT * FROM current_prices
  ${window?.cursor ? Prisma.sql`WHERE ("merchantId","variantId") >= (SELECT "merchantId","variantId" FROM current_prices WHERE id=${window.cursor}::uuid)` : Prisma.empty}
  ORDER BY "merchantId","variantId"
@@ -80,7 +86,7 @@ export class PublicApi {
     return { ok: true };
   }
   @Get("health/ready") async ready() {
-    await db.$queryRaw`SELECT 1`;
+    await db.$queryRaw`SELECT "id" FROM "Price" LIMIT 1`;
     return { ok: true };
   }
   @Get("config") config() {
