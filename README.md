@@ -1,111 +1,240 @@
-# PanganDekat | Project Documentation
+<div align="center">
+  <img src="apps/web/public/icon.svg" alt="PanganDekat" width="76" height="76" />
+  <h1>PanganDekat</h1>
+  <p><strong>Belanja lebih cerdas, hemat, dan terencana.</strong></p>
+  <p>
+    Platform Progressive Web App (PWA) berbasis data untuk membantu masyarakat Indonesia membandingkan estimasi harga kebutuhan pokok lintas pedagang lokal, menyusun daftar belanja sesuai anggaran, dan menjaga transparansi sumber serta kebaruan harga.
+  </p>
 
-**Version:** 1.2.0 | **Baseline:** 20 Desember 2026 | **Status:** MVP lokal dengan data simulasi · Validasi pilot belum selesai
+  <p>
+    <a href="https://github.com/MasRizqi07/pangandekat/actions/workflows/ci.yml">
+      <img src="https://github.com/MasRizqi07/pangandekat/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+    </a>
+    <img src="https://img.shields.io/badge/Status-Local_MVP_%C2%B7_Synthetic_Data-amber" alt="Status: Local MVP Synthetic Data" />
+    <img src="https://img.shields.io/badge/Version-1.3.0-105939" alt="Version 1.3.0" />
+    <img src="https://img.shields.io/badge/Node.js-24_LTS_(CI)-339933?logo=nodedotjs&logoColor=white" alt="Node.js 24" />
+    <img src="https://img.shields.io/badge/pnpm-12.8.1-F69220?logo=pnpm&logoColor=white" alt="pnpm 12.8.1" />
+    <img src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16.5" />
+    <img src="https://img.shields.io/badge/NestJS-12.7-E0234E?logo=nestjs&logoColor=white" alt="NestJS 12.7" />
+    <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18" />
+    <img src="https://img.shields.io/badge/Prisma-7.10-2D3748?logo=prisma&logoColor=white" alt="Prisma 7.10" />
+  </p>
 
-PanganDekat adalah Progressive Web Application berbasis data untuk membantu masyarakat Indonesia membandingkan estimasi harga kebutuhan pokok, merencanakan belanja, dan menemukan opsi belanja lokal yang dapat dipertanggungjawabkan.
+  <p>
+    <a href="#fitur-utama">Fitur Utama</a> ·
+    <a href="#arsitektur-sistem">Arsitektur</a> ·
+    <a href="#quick-start-lokal">Quick Start</a> ·
+    <a href="#verifikasi--evidence-gate">Verifikasi</a> ·
+    <a href="#peta-dokumentasi">Dokumentasi</a> ·
+    <a href="#batas-operasional--status-saat-ini">Status &amp; Batasan</a>
+  </p>
+</div>
 
-## Decision baseline
+> [!IMPORTANT]
+> **Status Proyek (25 Desember 2026):** MVP lokal dengan data sintetis (`LOCAL_DEMO=yes`) dan verifikasi CI otomatis sudah berjalan. Wawancara lapangan (`PD-001` sampai `PD-006`), clearance merek dan domain, izin sumber resmi (PIHPS/Bapanas), autentikasi OTP/JWKS live Supabase, deployment staging, dan pilot pengguna Surabaya (`PD-033` sampai `PD-034`) **belum selesai**. Repositori ini bukan produk produksi aktif dan seluruh angka demo bersifat simulasi.
 
-- Working name: **PanganDekat**. Nama dan domain belum diperiksa ketersediaan atau mereknya.
-- Problem: pengeluaran pangan besar dan perubahan harga, serta hipotesis adanya kesenjangan informasi pada keputusan belanja tingkat merchant.
-- Pilot: satu kawasan Surabaya; 5–10 merchant, 30–50 pengguna, 10–15 komoditas.
-- Architecture: modular monolith, Next.js PWA + NestJS REST API + PostgreSQL/Prisma.
-- Infrastructure: Vercel, Railway, Supabase; Redis/BullMQ dan fitur lanjutan hanya setelah kebutuhan terukur.
-- Release premise: data dipercaya, keamanan teruji, dan core flow menghasilkan manfaat nyata.
-- Approval: Rizqi menyetujui rencana produk dan rekomendasi awal; approval ini bukan bukti market fit, clearance merek, akses data, atau production readiness.
+---
 
-## Document map
+## Ringkasan Proyek
 
-[Master Implementation Plan](MASTER_IMPLEMENTATION_PLAN.md) · Pelaksanaan Phase 1 dengan data sintetis.
+Pengeluaran pangan menyumbang porsi besar konsumsi rumah tangga Indonesia, sementara harga komoditas lokal bergerak dinamis antar waktu dan antar pedagang. Informasi harga agregat tingkat kota sering kali belum cukup untuk menjawab satu pertanyaan praktis: **jika saya membeli daftar belanja tertentu hari ini, berapa estimasi totalnya di masing-masing pedagang yang datanya lengkap dan masih baru?**
 
-| Document | Authority and purpose |
+**PanganDekat** (nama kerja) menjawab kebutuhan tersebut sebagai alat bantu keputusan belanja berbasis bukti, bukan marketplace checkout, bukan otoritas harga resmi pemerintah, dan bukan jaminan stok atau harga termurah.
+
+### Prinsip Desain & Rekayasa
+
+- **Akurasi di atas volume:** hanya membandingkan varian dan satuan kanonik yang setara (`g` atau `ml`) dengan aritmetika integer `BigInt` pembulatan *half-up* per baris.
+- **Kejujuran terhadap keterbatasan data:** harga di luar jendela 48 jam ditandai kedaluwarsa (`STALE`) dan dikecualikan dari peringkat terkini; pedagang dengan barang kurang dipisahkan sebagai opsi parsial dan tidak pernah dinyatakan termurah.
+- **Berguna tanpa login:** eksplorasi harga, riwayat 30 hari, daftar belanja perangkat, perbandingan keranjang, dan cetak daftar dapat dipakai langsung oleh tamu. Akun hanya dibutuhkan untuk menyimpan daftar lintas sesi, mengirim laporan harga, atau mengakses portal peran.
+- **Auditabilitas dan privasi sejak awal:** observasi harga bersifat *append-only*, laporan komunitas wajib melalui moderasi transaksional (*atomic publish*), RLS PostgreSQL mencabut akses langsung peran browser, dan data pribadi diminimalkan.
+
+---
+
+## Fitur Utama
+
+| Area | Kapabilitas Terimplementasi (MVP Lokal) |
 |---|---|
-| [Context.md](Context.md) | Canonical project memory and execution instructions |
-| [PRD.md](PRD.md) | Product requirements, priorities and acceptance criteria |
-| [Research.md](Research.md) | Evidence, research limitations and hypotheses |
-| [Design.md](Design.md) | User journeys, screens and responsive interaction specification |
-| [Design_System.md](Design_System.md) | Visual tokens, components and accessibility |
-| [Architecture.md](Architecture.md) | Twelve-layer architecture, boundaries and NFRs |
-| [Database.md](Database.md) | Entities, constraints, indices and migration strategy |
-| [API.md](API.md) | REST contracts, authorization and errors |
-| [Data_Engineering.md](Data_Engineering.md) | Source lineage, normalization, moderation and comparison |
-| [Security.md](Security.md) | Threat model, privacy, security controls and incident response |
-| [Testing.md](Testing.md) | Test pyramid, cases, evidence and quality gates |
-| [DevOps.md](DevOps.md) | Cloud topology, CI/CD, release, monitoring and recovery |
-| [Roadmap.md](Roadmap.md) | Development phases, dependencies and release criteria |
-| [Backlog.md](Backlog.md) | Prioritized implementation backlog and story acceptance |
-| [Pilot.md](Pilot.md) | Field validation and real-user trial protocol |
-| [ADRs.md](ADRs.md) | Architecture decision record |
-| [AGENTS.md](AGENTS.md) | Repository-local rules for human and AI contributors |
+| **Eksplorasi Harga Publik** | Pemilihan wilayah manual (Surabaya dan Sukolilo), pencarian komoditas, filter satuan/kategori/harga terkini, tampilan kartu responsif, serta tema terang dan gelap yang tersimpan. |
+| **Detail & Riwayat Harga** | Riwayat observasi hingga 30 hari per komoditas dengan filter toko, label sumber (`MERCHANT`, `COMMUNITY`, `SYNTHETIC`), stempel waktu WIB (disimpan UTC), dan indikator kesegaran 48 jam. |
+| **Mesin Perbandingan Keranjang** | Perhitungan proporsional `BigInt` (`round_half_up`), pemisahan ketat opsi **Lengkap** vs **Parsial**, perbandingan berbasis total barang atau total dengan ongkos perjalanan per toko, dan sisa/kekurangan anggaran. |
+| **Daftar Belanja & Cetak** | Penyusunan keranjang lokal untuk tamu (bertahan saat muat ulang), cetak daftar siap belanja tanpa login, serta simpan/ubah/arsipkan daftar ke akun setelah masuk. |
+| **Pelaporan & Moderasi** | Pengiriman laporan harga dengan `Idempotency-Key`, antrean moderasi atomik (`approve`/`reject` dengan alasan wajib), pencegahan *self-approval*, dan pencegahan publikasi ganda akibat persaingan transaksi (*concurrency*). |
+| **Portal Pedagang & Admin** | Pembaruan harga khusus pedagang sesuai keanggotaan toko aktif (*server-side scope*), riwayat harga toko, penarikan harga (*withdraw*) dengan alasan, manajemen wilayah/katalog/toko/keanggotaan, audit log, dan pencatatan permintaan privasi. |
 
-## How to use these documents
+---
 
-1. Read Context, PRD, and Research before implementing.
-2. Conduct week 1–2 discovery and record findings; preserve factual findings separately from hypotheses.
-3. Review Design, Architecture, Database, API and Security; update the relevant baseline only after a documented decision.
-4. Work from the ordered Backlog; implement a vertical slice and deploy to staging early.
-5. Follow Testing and DevOps gates for every PR and release.
-6. Run the Pilot protocol; use results to decide whether to proceed, revise, or stop.
+## Arsitektur Sistem
 
-## Source-of-truth precedence
+PanganDekat dibangun sebagai **modular monolith** dalam monorepo pnpm + Turborepo untuk menjaga kecepatan pengembangan, kesederhanaan operasi, dan batas kontrak yang tegas.
 
-If documents conflict: approved ADR and versioned PRD acceptance criteria take precedence over a descriptive diagram. Security and data accuracy controls must never be silently weakened. Code and production metrics must substantiate implementation claims. Capture conflicts in an issue and obtain owner approval before scope changes.
+```mermaid
+flowchart LR
+    U["Pengguna / Tamu / Pedagang / Moderator / Admin"] --> W["Next.js 16.5 Web & PWA\n(@pangandekat/web · :3410)"]
+    W -->|"/api/v1/* rewrite / HTTPS"| A["NestJS 12.7 REST API\n(@pangandekat/api · :3411)"]
 
-## Definition of documentation done
+    subgraph Core["Modul Inti API"]
+        direction TB
+        PUB["PublicApi\n(Catalog, Prices, History, Comparisons)"]
+        PRIV["PrivateApi + Guard\n(Lists, Reports, Merchant, Moderation, Admin)"]
+        CMP["Pure Comparison Engine\n(BigInt Half-Up · 48h Freshness)"]
+        AUTH["Auth Verifier\n(Local Demo / Supabase ES256 & RS256 JWKS)"]
+    end
 
-Every requirement has an ID, a priority, an acceptance criterion, an owner role, and a traceable implementation or verification task. Every architecture change has an ADR and a migration impact assessment. Update the baseline version, date and changelog across impacted files.
+    A --> PUB
+    A --> PRIV
+    PUB --> CMP
+    PRIV --> AUTH
+    PUB --> DB[("PostgreSQL 18 + Prisma 7\n(:55434 lokal · UTC · RLS aktif)")]
+    PRIV --> DB
+```
 
-## Repository status
+### Tech Stack
 
-[Buka aplikasi lokal](http://127.0.0.1:3410) setelah server aktif. Izin pemilik untuk memulai implementasi mendahului PD-001–006. Wawancara, kelayakan sumber, dan uji lapangan masih terbuka sesuai [Research.md](Research.md) dan [Pilot.md](Pilot.md). Jangan memasukkan identitas nyata, data pribadi atau harga resmi ke simulasi.
+| Lapisan | Teknologi | Versi Terverifikasi | Peran |
+|---|---|---|---|
+| **Monorepo** | pnpm + Turborepo | `pnpm 12.8.1` · `turbo 2.11.17` | Manajemen workspace 8 paket privat |
+| **Frontend & PWA** | Next.js + React + TypeScript | `Next.js 16.5.3` · `React 19.3.1` · `TS ~5.9.3` | UI mobile-first, SSR/CSR, manifest PWA, tema terang/gelap |
+| **Tipografi & Ikon** | Fontsource + Lucide | `Fraunces` · `Plus Jakarta Sans` · `lucide-react 1.94.0` | Tipografi angka tabular dan ikon antarmuka |
+| **Backend API** | NestJS + Express + Zod | `NestJS 12.7.3` · `Express 5.3.0` · `Zod 4.6.7` | REST API `/api/v1`, validasi ketat, rate limit, `helmet` |
+| **Autentikasi** | `jose` + Supabase JS | `jose 6.3.1` · `@supabase/supabase-js 2.120.1` | Verifikasi JWT JWKS (`ES256`/`RS256`) & mode demo lokal terisolasi |
+| **Database & ORM** | PostgreSQL + Prisma (`adapter-pg`) | `PostgreSQL 18` · `Prisma 7.10.1` · `pg 8.23.1` | Penyimpanan relasional, migrasi SQL, RLS, jam sesi UTC |
+| **Pengujian & QA** | Node Test + Playwright + Axe | `Playwright 1.66.1` · `@axe-core/playwright 4.14.1` | Unit, integrasi, skala pilot sintetis, E2E Chromium & WebKit, a11y |
+| **Kualitas Kode** | ESLint + Prettier | `ESLint 9.39.5` · `Prettier 3.10.3` | Linting strict dan konsistensi format |
 
-| Direktori | Tujuan |
-|---|---|
-| `apps/web/src/app` | Struktur rute Next.js sesuai [Design.md](Design.md) |
-| `apps/api` | Modul NestJS, konfigurasi, infrastruktur dan lokasi skema Prisma |
-| `packages` | UI, tipe, validasi, klien API, konfigurasi ESLint dan TypeScript |
-| `apps/worker`, `apps/api/src/modules/notifications` | Dicadangkan untuk P1 |
-| `docs` | Direktori untuk tambahan dokumentasi teknis. Dokumen baseline tetap di root |
-| `infrastructure/docker`, `tests/e2e`, `.github/workflows` | Lokasi untuk Docker, pengujian browser dan CI |
+### Struktur Repositori
 
-### Menjalankan demo di Windows
+```text
+pangandekat/
+├── apps/
+│   ├── web/                    # Next.js 16 App Router PWA (papan harga, planner, portal peran)
+│   ├── api/                    # NestJS 12 REST API, skema Prisma, migrasi SQL, dan seed sintetis
+│   └── worker/                 # Dicadangkan untuk background jobs P1 (notifikasi/impor terjadwal)
+├── packages/
+│   ├── api-client/             # Kontrak & klien API bersama (privat)
+│   ├── types/                  # Definisi tipe bersama (privat)
+│   ├── ui/                     # Paket komponen UI bersama (privat)
+│   ├── validation/             # Skema validasi bersama (privat)
+│   ├── eslint-config/          # Konfigurasi ESLint workspace
+│   └── tsconfig/               # Konfigurasi TypeScript strict workspace
+├── docs/
+│   ├── product/                # Bukti verifikasi teknis (PHASE1-EVIDENCE.md)
+│   └── runbooks/               # Runbook staging, jam UTC, dan uji skala (pilot-readiness.md)
+├── scripts/                    # Utilitas workspace, DB lokal Windows, restore drill, server & benchmark
+├── tests/e2e/                  # Pengujian browser Playwright (design.spec.ts, site.spec.ts)
+├── infrastructure/docker/      # Direktori cadangan konfigurasi kontainer lokal
+└── .github/                    # Workflow CI GitHub Actions, template issue/PR, kebijakan keamanan
+```
 
-Gunakan PowerShell 7, PostgreSQL 18, pnpm 12.8.1 dan Node.js. Pengujian lokal memakai Node.js 26.12.1. Prisma menampilkan peringatan versi sehingga workflow CI menargetkan Node.js 24. Jalankan dari root proyek. Skrip database membuat cluster terpisah di `.private/pg` dan membuat `.env` berisi rahasia acak. Jangan commit kedua lokasi.
+---
 
-Instalasi pertama pada direktori baru
+## Quick Start Lokal
 
-```sh
+### Prasyarat
+
+- **Node.js 24 LTS** (target resmi GitHub Actions CI; pengujian lokal Windows juga berjalan pada Node 26.12.1 dengan peringatan versi dari Prisma)
+- **pnpm 12.8.1** (`corepack enable` atau `npm i -g pnpm@12.8.1`)
+- **PostgreSQL 18** terpasang secara lokal
+
+### Menjalankan Demo di Windows (PowerShell)
+
+Skrip `./scripts/local-db.ps1` membuat cluster PostgreSQL terisolasi di `.private/pg` pada port `55434` dan menulis `.env` lokal dengan `DEMO_KEY` acak. Kedua lokasi tersebut otomatis diabaikan oleh `.gitignore`.
+
+```powershell
+# 1. Instal dependensi dengan lockfile terkunci dan cek integritas workspace
 pnpm install --frozen-lockfile
 pnpm check:workspace
+
+# 2. Inisialisasi dan jalankan cluster PostgreSQL lokal terisolasi (.private/pg)
 ./scripts/local-db.ps1
+
+# 3. Generate Prisma Client, terapkan migrasi, dan isi data sintetis demo
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
+
+# 4. Build dan jalankan server Web + API
 pnpm dev
 ```
 
-Pada komputer ini database sudah diisi. Setelah reboot jalankan `./scripts/local-db.ps1` lalu `pnpm start` jika build masih ada. Gunakan `pnpm dev` untuk membangun ulang lalu menjalankan kedua server. Next.js ada di port 3410 dan meneruskan /api/v1 ke NestJS di port 3411. PostgreSQL mendengarkan di 127.0.0.1 port 55434. Ketiganya hanya untuk localhost. Hentikan server dari terminal dengan Ctrl+C. Hentikan database khusus ini dengan `& 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .private/pg -m fast stop` setelah server berhenti.
+Setelah server aktif, buka **[http://127.0.0.1:3410](http://127.0.0.1:3410)**.
 
-### Pengujian fitur
+| Layanan | Alamat Lokal | Catatan |
+|---|---|---|
+| **Web PWA (Next.js)** | `http://127.0.0.1:3410` | Meneruskan `/api/v1/*` ke server API lokal |
+| **REST API (NestJS)** | `http://127.0.0.1:3411/api/v1` | Terikat ke loopback saja pada mode demo |
+| **PostgreSQL 18** | `127.0.0.1:55434` | Cluster lokal terpisah di `.private/pg` (sesi UTC) |
 
-Mulai dari [beranda lokal](http://127.0.0.1:3410/). Pilih wilayah di bagian atas. Gunakan tombol bulan atau matahari untuk mengganti tema. Buka Filter untuk memilih satuan, mengurutkan bahan atau membatasi hasil ke harga terkini. Tekan nama bahan untuk melihat riwayat 30 hari dan menyaring per toko. Tombol tambah memasukkan 1 kg atau 1 liter ke daftar. Untuk jumlah lain, masukkan gram atau mililiter di halaman bahan.
+<details>
+<summary><strong>Menjalankan ulang setelah restart &amp; menghentikan layanan</strong></summary>
 
-Daftar menghitung ulang estimasi sesudah jeda input. Pilih Cetak daftar untuk mencetak jumlah dan estimasi tanpa formulir akun. Pada mode demo, label simulasi tetap terlihat. Peramban yang memblokir penyimpanan masih dapat membaca katalog. Daftar lokal membutuhkan izin penyimpanan dan masuk membutuhkan penyimpanan sesi.
+Jika build sebelumnya masih tersedia setelah reboot komputer:
 
-1. Pilih Surabaya, tambahkan beras dan cabai, buka daftar, ubah gram dan anggaran, bandingkan. Isi ongkos satu toko dan ubah dasar perbandingan. Harga lama atau tidak tersedia menggugurkan total toko.
-2. Masuk sebagai Pengguna untuk menyimpan daftar dan melaporkan harga. Keluar lalu pilih Moderator untuk memeriksa laporan. Pembuat laporan tidak dapat menyetujuinya sendiri.
-3. Pedagang dapat memperbarui harga di toko yang ditugaskan. Admin dapat menarik harga, mengelola wilayah, katalog, toko dan keanggotaan serta melihat cakupan data. Permintaan privasi tercatat di audit dan perlu ditindaklanjuti operator.
-4. Data simulasi mengikuti batas 48 jam. Harga akan kedaluwarsa. Gunakan portal pedagang untuk menambahkan catatan baru. Seed hanya untuk database demo kosong. Semua pengguna lokal berbagi persona dan data. Daftar kerja di perangkat tetap ada setelah keluar, gunakan Kosongkan untuk membersihkannya.
+```powershell
+./scripts/local-db.ps1
+pnpm start
+```
 
-### Verifikasi
+Untuk menghentikan server, tekan `Ctrl+C` di terminal. Setelah server berhenti, matikan cluster PostgreSQL lokal dengan:
 
-Di terminal lain saat server aktif, gunakan database simulasi bersih untuk hasil yang dapat diulang. Tes integrasi dan browser membuat transaksi simulasi termasuk audit, laporan dan penarikan.
+```powershell
+& 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .private/pg -m fast stop
+```
 
-```sh
+</details>
+
+<details>
+<summary><strong>Menjalankan di Linux / macOS (atau PostgreSQL mandiri)</strong></summary>
+
+1. Pastikan PostgreSQL 18 aktif pada `127.0.0.1:55434` (atau sesuaikan `DATABASE_URL` ke host `127.0.0.1`/`localhost`).
+2. Buat file `.env` lokal (jangan pernah commit):
+   ```env
+   LOCAL_DEMO=yes
+   DEMO_KEY=<minimal-40-karakter-acak>
+   DATABASE_URL=postgresql://postgres@127.0.0.1:55434/postgres?schema=public
+   ```
+3. Jalankan:
+   ```bash
+   pnpm install --frozen-lockfile
+   pnpm check:workspace
+   pnpm db:generate
+   pnpm db:migrate
+   pnpm db:seed
+   pnpm dev
+   ```
+
+</details>
+
+### Panduan Eksplorasi Fitur & Persona Demo
+
+Pada mode `LOCAL_DEMO=yes`, aplikasi menyediakan 5 persona simulasi (`Pengguna`, `Pedagang`, `Moderator`, `Admin`, `Pengguna lain`) dengan 12 komoditas sintetis dan 6 toko simulasi di wilayah **Surabaya** serta **Sukolilo, Surabaya**.
+
+| Persona Demo | Peran Server | Skenario Pengujian Utama |
+|---|---|---|
+| **Tamu (tanpa login)** | Publik | Pilih wilayah Surabaya, filter komoditas, lihat riwayat 30 hari, atur gram/ml dan anggaran, bandingkan toko lengkap vs parsial, ubah ongkos kirim, lalu cetak daftar belanja. |
+| **Pengguna** | `USER` | Simpan/ubah/arsipkan daftar belanja sendiri, kirim laporan harga baru (berstatus `PENDING`), dan ajukan permintaan privasi. |
+| **Pedagang** | `USER` + anggota toko aktif | Perbarui harga hanya pada toko yang ditugaskan (`PATCH /merchants/:id/prices`) dan lihat riwayat pembaruan toko sendiri. |
+| **Moderator** | `MODERATOR` | Tinjau antrean laporan komunitas, setujui atau tolak dengan alasan wajib. Pembuat laporan tidak dapat menyetujui laporannya sendiri. |
+| **Admin** | `ADMIN` | Tarik harga (*withdraw*) dengan alasan, kelola wilayah/katalog/toko/keanggotaan pedagang, dan pantau audit log serta cakupan data. |
+
+> [!NOTE]
+> Data simulasi mengikuti aturan kesegaran 48 jam. Jika seluruh harga demo telah kedaluwarsa karena selisih hari, gunakan portal **Pedagang** untuk menambahkan observasi baru atau buat ulang database demo kosong sebelum menjalankan `pnpm db:seed`.
+
+---
+
+## Verifikasi & Evidence Gate
+
+Seluruh skrip verifikasi dapat direproduksi dari root repositori. Untuk tes integrasi dan browser, jalankan pada terminal terpisah saat server demo aktif dengan database simulasi bersih.
+
+```bash
+# Kualitas statis, integritas workspace & unit test (offline)
+pnpm check:workspace
 pnpm lint
 pnpm format:check
 pnpm typecheck
 pnpm test
+pnpm build
+
+# Integrasi, E2E lintas browser (Chromium & WebKit), skala pilot & audit
 pnpm exec playwright install chromium webkit
 pnpm test:integration
 pnpm test:e2e
@@ -114,25 +243,95 @@ pnpm benchmark
 pnpm audit --prod
 ```
 
-Build terpisah dengan `pnpm build` ketika server berhenti. Jangan jalankan benchmark berulang dalam satu menit karena pembatas permintaan. `./scripts/restore-local.ps1` menghasilkan dump privat dan database pemulihan baru lalu membandingkan agregat. Simpan hasil pemulihan secara terpisah. Rollback aplikasi dengan kembali ke commit stabil di checkout terpisah, gunakan database hasil restore yang kompatibel, dan uji readiness serta alur inti sebelum pengalihan. Jangan menimpa database asal.
+### Ringkasan Cakupan Pengujian
 
-### Batas operasional
-
-Mode simulasi memerlukan LOCAL_DEMO=yes dan DEMO_KEY acak. Jangan mengekspos server demo ke jaringan. Di luar demo, pisahkan database dan rahasia dari semua fixture, nonaktifkan LOCAL_DEMO, atur AUTH_ISSUER ke issuer Supabase Auth dengan JWKS asimetris, serta NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY untuk build web. Template email perlu mengirim kode OTP. Konfigurasi ini dan otorisasi provider belum diuji. Gunakan hanya peran server yang disetujui untuk akses tabel dengan RLS. Jangan pernah menaruh kunci layanan di frontend. Peran lokal pemilik cluster tidak cocok untuk deployment.
-
-`apps/api/src/public.ts` dan `private.ts` memuat rute aktif. Satu produk mewakili satu varian. Cakupan area berdasarkan ID persis. Unggah bukti dinonaktifkan. Kontrak OpenAPI terbitan, persetujuan sumber eksternal, peninjauan keamanan, monitoring eksternal, staging dan rilis masih terbuka.
-
-Pemeriksaan mencakup nama dan status privat delapan paket, UTF-8 dokumen baseline, tujuan tautan Markdown lokal ke berkas Markdown dan inventaris Turbo. Berkas `.gitkeep` mempertahankan direktori kosong di Git.
-
-## Pilot checks
-
-[Staging and synthetic workload](docs/runbooks/pilot-readiness.md)
-
-## Changelog
-
-| Version | Date | Change |
+| Suite | Perintah | Cakupan Utama |
 |---|---|---|
-| 1.2.0 | 2026-12-22 | Papan harga responsif, tema, riwayat toko, estimasi dan cetak daftar, akses per peran, verifikasi Chromium dan WebKit |
-| 1.1.0 | 2026-12-22 | Local demo, schema, public and authenticated flows, verification and recovery steps |
-| 1.0.1 | 2026-12-21 | Added local workspace structure and verification instructions |
-| 1.0.0 | 2026-12-20 | Initial approved product blueprint translated into implementation documentation |
+| **Workspace & Docs** | `pnpm check:workspace` | Memvalidasi 8 paket privat `@pangandekat/*`, UTF-8 19 dokumen baseline, validitas seluruh tautan Markdown lokal, dan inventaris Turbo. |
+| **Unit Tests** | `pnpm test` | 11 kasus uji: validasi issuer HTTPS & verifikasi JWT `ES256`/`RS256` offline (`auth.test.ts`), aritmetika `BigInt` half-up, batas tepat 48 jam, ongkos nol vs kosong, seri deterministik, dan normalisasi UUID (`compare.test.ts`). |
+| **Integration Tests** | `pnpm test:integration` | Alur penuh pada DB terisolasi: perbandingan publik, auth, isolasi kepemilikan daftar, pencabutan keanggotaan, moderasi atomik anti-duplikat, dan paginasi kursor (`api.test.mjs`). |
+| **Synthetic Pilot Scale** | `pnpm test:pilot` | 10 toko × 15 varian × 90 hari = 13.408 observasi sintetis dengan stempel waktu PostgreSQL UTC independen; 20 klien serentak memverifikasi p95 baca publik <700 ms (lihat [pilot-readiness.md](docs/runbooks/pilot-readiness.md)). |
+| **Browser E2E & A11y** | `pnpm test:e2e` & `--browser=webkit` | 17 skenario di Chromium dan WebKit: tema terang/gelap, kontrol keyboard, cetak daftar, blokir storage browser, alur 5 peran, anti-duplikat retry laporan, race condition ganti wilayah, dan audit `@axe-core/playwright`. |
+| **Recovery Drill (Windows)** | `./scripts/restore-local.ps1` | Dump format custom dan restore ke database pemulihan baru, lalu membandingkan 8 agregat data tanpa menimpa database sumber. |
+
+> [!TIP]
+> CI GitHub Actions (`.github/workflows/ci.yml`) secara otomatis menjalankan seluruh pemeriksaan di atas pada Node 24 dan PostgreSQL 18 di setiap `push` dan `pull_request`, termasuk uji skala sintetis 13.408 baris, Chromium, dan WebKit. Catatan bukti teknis tersedia di [docs/product/PHASE1-EVIDENCE.md](docs/product/PHASE1-EVIDENCE.md).
+
+---
+
+## Peta Dokumentasi
+
+Dokumen baseline proyek tetap ditempatkan di root repositori (dan diverifikasi otomatis oleh `scripts/check-workspace.mjs`), dilengkapi dengan runbook serta bukti teknis di direktori [docs/README.md](docs/README.md).
+
+### 1. Produk, Riset & Perencanaan
+
+| Dokumen | Fokus & Otoritas |
+|---|---|
+| [Context.md](Context.md) | Memori kanonik proyek, prinsip produk, kosakata domain, dan batas kontrak ruang lingkup |
+| [PRD.md](PRD.md) | Kebutuhan fungsional (`FR-01` sampai `FR-22`), kebutuhan non-fungsional (`NFR-01` sampai `NFR-10`), dan aturan bisnis |
+| [Research.md](Research.md) | Bukti riset pustaka (Kementan, Pemkot Surabaya, BI PIHPS, APJII, BPS), register hipotesis (`H1` sampai `H6`), dan panduan wawancara |
+| [Roadmap.md](Roadmap.md) | Peta milestone 16 minggu (`M0` sampai `M12`), jalur kritis, tata kelola anggaran, dan register risiko |
+| [Backlog.md](Backlog.md) | Daftar pekerjaan terprioritas (`PD-001` sampai `PD-303`) beserta status implementasi lokal vs gerbang terbuka |
+| [Pilot.md](Pilot.md) | Protokol validasi lapangan Surabaya, rekrutmen berizin, pencatatan survei, dan kriteria *go/revise/stop* |
+| [MASTER_IMPLEMENTATION_PLAN.md](MASTER_IMPLEMENTATION_PLAN.md) | Rencana transisi dari demo lokal menuju pilot Surabaya berbasis bukti |
+
+### 2. Arsitektur, Data & Antarmuka
+
+| Dokumen | Fokus & Otoritas |
+|---|---|
+| [Architecture.md](Architecture.md) | Model 12 lapisan rekayasa, batas modul NestJS, diagram urutan, semantik kegagalan, dan gerbang skala |
+| [ADRs.md](ADRs.md) | Catatan keputusan arsitektur (`ADR-001` sampai `ADR-016`), trade-off, dan pemicu peninjauan ulang |
+| [Database.md](Database.md) | ERD logis, rekonsiliasi skema Prisma aktual (9 tabel + RLS + migrasi), aturan integritas, indeks, dan retensi |
+| [API.md](API.md) | Kontrak REST `/api/v1`, amplop respons/galat standar, batas laju, dan pemetaan rute aktif |
+| [Data_Engineering.md](Data_Engineering.md) | Taksonomi sumber, pipeline ingesti, ontologi komoditas, formula aritmetika `BigInt`, dan metrik kualitas data |
+| [Design.md](Design.md) | Arsitektur informasi, alur pengguna (`F1` sampai `F5`), spesifikasi layar responsif, dan salinan UI bahasa Indonesia |
+| [Design_System.md](Design_System.md) | Token warna terang/gelap terimplementasi, tipografi, skala ruang, kontrak komponen, dan daftar periksa WCAG 2.2 AA |
+
+### 3. Keamanan, Pengujian, Operasi & Tata Kelola
+
+| Dokumen | Fokus & Otoritas |
+|---|---|
+| [Security.md](Security.md) | Model ancaman (`T01` sampai `T18`), matriks RBAC, pengerasan aplikasi, privasi (acuan UU PDP), dan runbook insiden |
+| [Testing.md](Testing.md) | Piramida pengujian, 36 kasus uji kritis (`TC-01` sampai `TC-36`), performa, aksesibilitas, dan evidence gate |
+| [DevOps.md](DevOps.md) | Topologi cloud target (Vercel, Railway, Supabase), pipeline CI/CD, pemantauan, dan pemulihan bencana |
+| [docs/runbooks/pilot-readiness.md](docs/runbooks/pilot-readiness.md) | Runbook verifikasi skala sintetis, konsistensi jam UTC, dan konfigurasi staging non-demo |
+| [docs/product/PHASE1-EVIDENCE.md](docs/product/PHASE1-EVIDENCE.md) | Log mentah dan catatan audit verifikasi Phase 1 |
+| [AGENTS.md](AGENTS.md) | Aturan kerja dan standar rekayasa untuk kontributor manusia dan agen AI |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Panduan kontribusi, gaya commit, alur PR, dan standar pembuktian |
+| [CHANGELOG.md](CHANGELOG.md) | Riwayat perubahan proyek terstruktur per versi |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Kode etik komunitas dan kolaborasi repositori |
+| [.github/SECURITY.md](.github/SECURITY.md) | Kebijakan pelaporan kerentanan keamanan repositori |
+
+---
+
+## Batas Operasional & Status Saat Ini
+
+### Aturan Konfigurasi Non-Demo
+
+- Mode simulasi hanya aktif jika `LOCAL_DEMO=yes`, `NODE_ENV !== "production"`, `DATABASE_URL` menunjuk `127.0.0.1`/`localhost`, `DEMO_KEY` minimal 40 karakter, dan `AUTH_ISSUER` kosong. **Jangan pernah mengekspos server demo ke jaringan publik.**
+- Di luar mode demo, server menolak melayani database yang masih berisi profil demo atau observasi `SYNTHETIC`.
+- Lingkungan staging/pilot wajib menggunakan database dan rahasia terpisah, `AUTH_ISSUER` HTTPS kanonik Supabase (`/auth/v1`), template email OTP numerik, serta peran database terbatas (bukan superuser pemilik cluster). Jangan menaruh kunci layanan atau `DATABASE_URL` pada variabel `NEXT_PUBLIC_*`.
+
+### Hal yang Masih Terbuka (Belum Terverifikasi)
+
+1. **Riset & Validasi Lapangan:** wawancara 15 sampai 20 pengguna, perekrutan 5 sampai 10 pedagang berizin, dan pengujian kegunaan prototipe (`PD-001` sampai `PD-006`).
+2. **Keabsahan Sumber & Merek:** pemeriksaan merek/domain *PanganDekat* dan izin pemanfaatan data referensi eksternal (PIHPS/Bapanas).
+3. **Integrasi Cloud & Keamanan Lanjutan:** uji live Supabase Auth OTP + JWKS, spesifikasi OpenAPI terbitan, unggah bukti privat (saat ini dinonaktifkan sesuai `PD-026`), pemantauan eksternal (Sentry/uptime), deployment staging, dan pilot dua minggu (`PD-033` sampai `PD-034`).
+
+### Urutan Otoritas Dokumen
+
+Jika terdapat perbedaan antar dokumen: keputusan ADR yang disetujui dan kriteria penerimaan PRD berversi mengungguli diagram deskriptif, sementara kode terverifikasi dan bukti pengujian aktual menandai setiap dokumen yang perlu diperbarui. Kontrol keamanan dan akurasi data tidak boleh dilemahkan secara diam-diam.
+
+---
+
+## Riwayat Singkat
+
+Lihat catatan lengkap di [CHANGELOG.md](CHANGELOG.md).
+
+| Versi | Tanggal | Ringkasan |
+|---|---|---|
+| **1.3.0** | 2026-12-25 | Pembaruan menyeluruh dokumentasi GitHub, diagram Mermaid, rekonsiliasi skema/API aktual, serta panduan kontribusi dan template komunitas |
+| **1.2.1** | 2026-12-22 | Penguatan perbandingan regional, paginasi kursor, jaminan UTC PostgreSQL, uji skala sintetis 13.408 baris, dan pemulihan proxy read sementara |
+| **1.2.0** | 2026-12-22 | Papan harga responsif, tema terang/gelap, riwayat toko, estimasi dan cetak daftar, portal peran, serta verifikasi Chromium dan WebKit |
+| **1.1.0** | 2026-12-22 | MVP demo lokal, skema Prisma & RLS, alur publik/terautentikasi, serta skrip verifikasi dan pemulihan |
+| **1.0.0** | 2026-12-20 | Blueprint produk dan paket dokumentasi baseline awal |

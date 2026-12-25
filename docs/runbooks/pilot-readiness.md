@@ -1,23 +1,86 @@
-# Pilot readiness · staging and synthetic checks
+# Pilot Readiness Runbook · Staging, UTC & Synthetic Scale Checks
 
-## Local verification
+> **Navigasi:** [README](../../README.md) · [DevOps](../../DevOps.md) · [Testing](../../Testing.md) · [Pilot](../../Pilot.md) · [Phase 1 Evidence](../product/PHASE1-EVIDENCE.md)
 
-Use Node 24 as in CI, pnpm 12.8.1 and PostgreSQL 18. Install with a frozen lockfile. Run pnpm typecheck, pnpm test and pnpm build. The signing tests use disposable key pairs and simulated claims. No email or live provider is involved.
+**Updated:** 2026-12-25 | **Scope:** Verifikasi skala lokal sintetis (`pnpm test:pilot`), penegakan jam UTC PostgreSQL, dan daftar periksa konfigurasi staging non-demo.
 
-For the scale check, create a new empty local database named pd_pilot_test_ followed by digits on 127.0.0.1 port 55434. Set DATABASE_URL only in the test process, with ?schema=public. Set LOCAL_DEMO=yes and an ephemeral DEMO_KEY of at least 40 characters. Do not set AUTH_ISSUER. Run pnpm db:migrate then pnpm test:pilot, without db:seed. The test refuses occupied databases and leaves synthetic observations for inspection. It starts and stops its own API on port 3412. Use a fresh database for each run.
+---
 
-10 shops × 15 variants × 90 days minus 92 observations gives 13,408 rows. One pair is missing and one has only old observations. Two pages must contain 149 distinct latest observations. Each comparison must return eight complete shops, two partial shops and a lowest basket of Rp151,620. The client checks 20 warmups and 80 timed responses per endpoint including decoding and assertions. The p95 target of less than 700 ms applies to public reads. This is a short local workload, not a sustained capacity test.
+## 1. Local Synthetic Scale & Auth Verification
 
-## Clock and data separation
+Gunakan **Node.js 24** (sama dengan CI), **pnpm 12.8.1**, dan **PostgreSQL 18**.
 
-Use UTC for every Prisma connection. API startup and seeding verify a known timestamptz instant. Existing historical demo rows may predate this correction. Preserve the old dataset and compare raw timestamps to independently known observations before any repair. Never add a blanket seven-hour offset. Validate the selected connection pooler supports startup options before using it. Keep WIB formatting in the UI.
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm build
+```
 
-## Staging configuration
+> [!NOTE]
+> Tes penandatanganan JWT (`apps/api/test/auth.test.ts`) menggunakan pasangan kunci sementara (*disposable key pairs*) untuk `ES256` dan `RS256` dengan klaim simulasi. Tidak ada pengiriman email atau panggilan ke layanan provider eksternal pada pengujian ini.
 
-- Use separate approved services and a budget confirmed by the owner. Never point staging at the demo or production database. Use a restricted database role, review RLS and apply migrations via a separate authorized connection. Do not seed demo accounts. Check backups before any migration.
-- API variables: DATABASE_URL, AUTH_ISSUER (exact HTTPS Supabase origin plus /auth/v1), PORT, NODE_ENV=production. Set BIND_PUBLIC=yes only behind an approved ingress. Omit LOCAL_DEMO and DEMO_KEY. Run node apps/api/dist/main.js from the repository root. Probe /api/v1/health/ready and /api/v1/health/live separately. Check logs for request ID, method, route template, status and latency.
-- Web build variables: API_BASE_URL (HTTPS API origin only), NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (public client key only). Build from the monorepo with apps/web as the web project. Confirm no request targets localhost. Do not expose database URLs or privileged provider keys.
-- Pilot login expects a pre-enrolled email, numeric OTP template and asymmetric JWKS. Disable public signups in the provider. Confirm a valid code works, an expired code fails, session expiry requires a new login, and logout removes the tab session. JWT verification is offline after key retrieval. Immediate invalidation of an already issued access token is not guaranteed.
-- Verify separate user and merchant accounts, revocation, role claims, protected pages and logs. Confirm proxy forwarding and rate limits with distinct clients before admitting participants. Observe latency, errors and database connections. Test restore and rollback in isolation. No public launch until consent, source quality, operational monitoring and review are complete.
+### Menjalankan Uji Skala Pilot (`pnpm test:pilot`)
 
-Rollback to the previous verified deployment only with a compatible database. If timestamp handling regresses, suspend price publishing and comparison until UTC verification passes. Preserve observations and audit trails.
+1. Buat database lokal kosong baru dengan nama berawalan `pd_pilot_test_` diikuti angka (misalnya `pd_pilot_test_1`) pada `127.0.0.1:55434`.
+2. Atur variabel lingkungan **hanya untuk proses pengujian** (jangan menimpa `.env` demo utama):
+   - `DATABASE_URL=postgresql://postgres@127.0.0.1:55434/pd_pilot_test_1?schema=public`
+   - `LOCAL_DEMO=yes`
+   - `DEMO_KEY=<minimal-40-karakter-acak>`
+   - Pastikan `AUTH_ISSUER` **tidak** disetel.
+3. Jalankan migrasi lalu uji skala **tanpa** menjalankan `pnpm db:seed`:
+   ```bash
+   pnpm db:migrate
+   pnpm test:pilot
+   ```
+
+**Perilaku & Asersi yang Diverifikasi (`apps/api/test/pilot.mjs`):**
+- Menolak database yang sudah terisi dan memulai/menghentikan server API sendiri di port `3412`. Gunakan database kosong baru untuk setiap eksekusi.
+- Menyisipkan `10 toko × 15 varian × 90 hari - 92 observasi = 13.408 baris` sintetis langsung melalui SQL (`now() - ...`) untuk menguji independensi stempel waktu PostgreSQL. Satu pasangan sengaja kosong (`MISSING`) dan satu pasangan hanya memiliki observasi lama (`STALE`).
+- Dua halaman paginasi kursor `/prices?limit=100` harus menghasilkan tepat `149` observasi terbaru unik (`100 + 49`).
+- Setiap `POST /comparisons` 15 item harus mengembalikan tepat `8` toko lengkap, `2` toko parsial (`MISSING` dan `STALE`), serta estimasi terendah `Rp151.620`.
+- Menjalankan 20 pemanasan dan 80 permintaan terukur (20 klien serentak × 4 permintaan) termasuk decoding JSON serta asersi, dengan syarat **p95 baca publik (`/prices`) < 700 ms**.
+
+> [!WARNING]
+> Ini adalah pengujian beban lokal singkat untuk mendeteksi regresi kueri dan paginasi, bukan uji kapasitas produksi berkelanjutan.
+
+---
+
+## 2. Clock Discipline & Data Separation
+
+- Setiap koneksi Prisma wajib menggunakan sesi **UTC** (`options: "-c timezone=UTC"` pada `PrismaPg`). Startup API dan skrip seed memverifikasi hal ini melalui `verifyClock()` terhadap sebuah instant `TIMESTAMPTZ` tetap (`2026-01-01 07:00:00+07` harus terbaca `2026-01-01T00:00:00.000Z`).
+- Baris demo historis yang dibuat sebelum perbaikan ini dapat memiliki pergeseran lama. Simpan dataset lama secara terpisah dan bandingkan stempel waktu mentah terhadap observasi yang diketahui secara independen sebelum melakukan perbaikan; **jangan pernah** menambahkan offset 7 jam secara membabi buta.
+- Validasi bahwa connection pooler cloud (seperti PgBouncer/Supabase pooler) mendukung opsi startup sesi UTC sebelum menggunakannya di staging.
+- Pertahankan pemformatan tampilan waktu **WIB (`Asia/Jakarta`)** di antarmuka pengguna.
+
+---
+
+## 3. Staging Configuration Checklist (Non-Demo)
+
+### Isolasi Layanan & Database
+- [ ] Gunakan proyek/layanan terpisah yang disetujui pemilik beserta batas anggaran tertulis. Jangan pernah mengarahkan staging ke database demo maupun produksi.
+- [ ] Gunakan peran database terbatas untuk runtime aplikasi, tinjau RLS (`002_access`), dan jalankan migrasi lewat koneksi berwenang terpisah.
+- [ ] Jangan pernah menjalankan `pnpm db:seed` (akun/harga demo) di staging. Periksa backup sebelum menjalankan migrasi apa pun.
+
+### Variabel & Runtime API (`apps/api`)
+- [ ] Setel: `DATABASE_URL`, `AUTH_ISSUER` (persis origin HTTPS Supabase + `/auth/v1`), `PORT`, `NODE_ENV=production`.
+- [ ] Setel `BIND_PUBLIC=yes` **hanya** jika berjalan di belakang ingress/reverse proxy berizin.
+- [ ] Hapus/kosongkan `LOCAL_DEMO` dan `DEMO_KEY`.
+- [ ] Jalankan `node apps/api/dist/main.js` dari root repositori.
+- [ ] Probe `/api/v1/health/live` dan `/api/v1/health/ready` secara terpisah; periksa log terstruktur (`requestId`, `method`, template `path`, `status`, `ms`) bebas token/PII.
+
+### Variabel & Build Web (`apps/web`)
+- [ ] Setel: `API_BASE_URL` (origin HTTPS API saja), `NEXT_PUBLIC_SUPABASE_URL`, dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` (kunci klien publik saja).
+- [ ] Build dari monorepo dengan root proyek web `apps/web`. Pastikan tidak ada request browser yang mengarah ke `localhost` dan tidak ada `DATABASE_URL` atau kunci layanan di bundle klien.
+
+### Autentikasi & Verifikasi Operasional
+- [ ] Login pilot menggunakan email *pre-enrolled*, template email OTP numerik, dan JWKS asimetris; nonaktifkan *public signups* di provider.
+- [ ] Uji: kode OTP valid berhasil, kode kedaluwarsa ditolak, sesi habis memaksa login ulang, dan logout menghapus sesi tab. Catatan: verifikasi JWT berjalan offline sesudah JWKS diambil, sehingga pencabutan seketika access token yang sudah terbit tidak dijamin.
+- [ ] Uji akun terpisah (pengguna vs pedagang), pencabutan keanggotaan toko, klaim peran, halaman terproteksi, header forwarding proxy, dan rate limit lintas klien nyata sebelum mengundang peserta.
+- [ ] Lakukan latihan restore dan rollback secara terisolasi. Tidak ada peluncuran publik sampai persetujuan peserta, kualitas sumber data, pemantauan operasional, dan tinjauan akhir selesai.
+
+---
+
+## 4. Rollback Rule
+
+Lakukan rollback ke deployment terverifikasi sebelumnya hanya apabila skema database masih kompatibel. Jika penanganan stempel waktu UTC mengalami regresi, **hentikan sementara publikasi harga dan perbandingan** hingga verifikasi UTC kembali lulus. Selalu pertahankan riwayat observasi dan jejak audit.

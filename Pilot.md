@@ -1,87 +1,111 @@
 # Field Validation and Pilot Plan | PanganDekat
 
-**Version:** 1.0.0 | **Owner:** Product owner / research lead | **Status:** Proposed, not executed
+> **Navigasi:** [README](README.md) · [Research](Research.md) · [PRD](PRD.md) · [Pilot Readiness Runbook](docs/runbooks/pilot-readiness.md) · [Master Plan](MASTER_IMPLEMENTATION_PLAN.md)
+
+**Version:** 1.0.1 | **Owner:** Product Owner / Research Lead (Rizqi) | **Updated:** 2026-12-25 | **Status:** Protocol Ready · Field Execution Not Started
+
+> [!IMPORTANT]
+> Protokol ini adalah gerbang bukti lapangan untuk memutuskan apakah PanganDekat dilanjutkan, direvisi, atau dihentikan. Jangan pernah menampilkan data sintetis demo sebagai bukti pilot lapangan.
+
+---
 
 ## 1. Objective
 
-Demonstrate or reject whether a limited local dataset enables useful, understandable basket comparisons. Prioritize data completeness, freshness and user trust before growth.
+Membuktikan atau menyanggah secara jujur apakah dataset lokal terbatas mampu menghasilkan perbandingan keranjang belanja yang berguna, mudah dipahami, dan dipercaya oleh pengguna nyata. Kelengkapan data, kesegaran harga, dan kepercayaan pengguna selalu didahulukan sebelum pertumbuhan.
 
-## 2. Pilot scope
+---
 
-| Dimension | Target | Rationale |
+## 2. Pilot Scope
+
+| Dimensi | Target Pilot | Rasional |
 |---|---|---|
-| Location | One accessible Surabaya area selected after discovery | Owner can revisit and support |
-| Merchant | 5–10 consenting outlets | Manageable update and verification workload |
-| Users | 30–50 invited households/students | Initial directional learning, not statistical representativeness |
-| Items | 10–15 relevant commodity variants/categories | Avoid catalog explosion; choose from interviews |
-| Duration | 2 weeks after staging readiness | Observe repeat behavior and data refresh |
-| Sample | At least 15–20 discovery interviews | Validate problem before development |
+| **Lokasi** | Satu kawasan Surabaya yang mudah dijangkau pasca-discovery | Pemilik proyek dapat mengunjungi ulang dan mendampingi langsung |
+| **Pedagang** | 5 sampai 10 gerai/kios berizin | Beban pembaruan dan verifikasi masih dapat dikelola |
+| **Pengguna** | 30 sampai 50 rumah tangga/mahasiswa terundang | Pembelajaran arah produk awal, bukan klaim representasi statistik |
+| **Komoditas** | 10 sampai 15 varian kebutuhan pokok relevan | Mencegah ledakan katalog; dipilih berdasarkan hasil wawancara |
+| **Durasi** | 2 minggu setelah staging siap & lolos gerbang | Mengamati perilaku kunjungan ulang dan ritme pembaruan harga |
+| **Riset awal** | Minimal 15 sampai 20 wawancara discovery | Memvalidasi keberadaan masalah sebelum skala pilot |
 
-## 3. Recruitment and consent
+---
 
-Recruit varied users through local networks and campus community with voluntary participation. Avoid coercion or misleading claims. Explain that the application provides estimates, not actual purchase guarantees. Collect only contact info needed for invitation, separate from analytics, and honor withdrawal requests. Merchant consent includes data fields published, change method, correction channel and expected update frequency.
+## 3. Recruitment and Consent
 
-## 4. Phases
+- Rekrut peserta beragam melalui jejaring lokal dan komunitas kampus secara sukarela tanpa paksaan atau janji penghematan pasti.
+- Jelaskan secara transparan bahwa aplikasi menyediakan **estimasi**, bukan reservasi harga atau jaminan stok.
+- Simpan informasi kontak undangan secara terpisah dari analitik dan repositori Git; hormati permintaan pengunduran diri kapan saja.
+- Persetujuan pedagang (*merchant consent*) wajib mencantumkan: bidang data yang dipublikasikan, metode pembaruan harga, kanal koreksi/penarikan, dan frekuensi pembaruan yang disepakati.
 
-### A. Discovery (weeks 1–2)
+---
 
-- Identify existing shopping methods, meaningful commodities, merchant update willingness.
-- Collect comparable sample prices on multiple days, record source/time/unit and verify with merchant.
-- Map current workflow and problem severity; include negative evidence.
-- Evaluate permission and access requirements for official sources; do not scrape without authorization.
-- Establish baseline estimate variance, coverage and refresh feasibility.
+## 4. Validation Phases
 
-### B. Prototype validation (week 3)
+```mermaid
+flowchart LR
+    A["A. Discovery\n(Minggu 1–2)\n15–20 Wawancara & Sampel Toko"] --> B["B. Prototype Validation\n(Minggu 3)\n8–10 Uji Tugas Tanpa Petunjuk"]
+    B --> C["C. Limited Pilot\n(Minggu 14–15)\nStaging / 5–10 Toko · 30–50 User"]
+    C --> D["D. Evaluation\n(Minggu 16)\nGo / Revise / Stop"]
+```
 
-Use a clickable/low-fidelity flow. Ask users to find a price, create two-item list, interpret a complete/partial comparison, and recognize stale data. Observe without teaching. Record success, time, errors and confusion.
+### A. Discovery (Minggu 1–2)
+- Petakan cara belanja saat ini, daftar komoditas utama, dan kesediaan pembaruan pedagang.
+- Kumpulkan sampel harga lintas hari hanya setelah izin diberikan; catat sumber, waktu, dan satuan.
+- Dokumentasikan tingkat keparahan masalah termasuk **jawaban negatif / tidak butuh**.
+- Evaluasi syarat izin dan akses sumber resmi (PIHPS/Bapanas); dilarang melakukan scraping tanpa otorisasi.
 
-### C. Limited pilot (weeks 14–15)
+### B. Prototype Validation (Minggu 3)
+Gunakan antarmuka lokal/prototipe untuk tugas tanpa petunjuk: mencari harga, menyusun daftar 2 item, memaknai perbandingan lengkap vs parsial, serta mengenali data stale. Catat tingkat keberhasilan, waktu, kebingungan, dan kesalahan sebelum mengubah desain.
 
-Onboard merchants, publish verified/attributable initial data, invite users, monitor daily. Provide support and reporting channel. Use staging if real production readiness is not met; do not collect sensitive real data in unsecured test environments.
+### C. Limited Pilot (Minggu 14–15)
+Setelah seluruh syarat teknis di [docs/runbooks/pilot-readiness.md](docs/runbooks/pilot-readiness.md) terpenuhi: lakukan onboarding pedagang, publikasikan observasi awal berizin, undang peserta, dan lakukan tinjauan harian atas kualitas data serta laporan. Jangan mengumpulkan data pribadi nyata pada lingkungan uji lokal yang tidak diamankan.
 
-### D. Evaluation (week 16)
+### D. Evaluation (Minggu 16)
+Tinjau metrik kuantitatif, temuan kualitatif, keandalan teknis, biaya operasional lapangan, cakupan data, dan kepercayaan pengguna. Tetapkan keputusan akhir (**Go**, **Revise**, atau **Stop**) beserta dasarnya.
 
-Review quantitative and qualitative evidence, technical health, field costs, operator workload, coverage and trust. Decide proceed, revise or stop; record rationale.
+---
 
-## 5. Field survey record
+## 5. Field Survey Record Format
 
-| Field | Example format |
+| Bidang | Format Standar |
 |---|---|
-| observation_id | Unique generated identifier |
-| observed_at | RFC3339 timestamp and Asia/Jakarta display |
-| merchant_code | Internal merchant ID, approved public name |
-| commodity_variant | Exact grade/brand/type, canonical unit |
-| package_quantity | Number and input unit |
-| price_idr | Integer amount, positive |
-| source_type | field_survey / merchant / community |
-| evidence | Optional receipt/price-tag reference, private and redacted |
-| notes | Stock unknown, context/change, no personal data |
+| `observation_id` | Pengenal unik yang dihasilkan sistem |
+| `observed_at` | RFC3339 UTC + tampilan `Asia/Jakarta` (WIB) |
+| `merchant_code` | ID internal pedagang & nama publik yang disetujui |
+| `commodity_variant` | Mutu/merek/jenis persis & satuan kanonik (`g`/`ml`) |
+| `package_quantity` | Angka positif dan satuan masukan |
+| `price_idr` | Integer Rupiah positif |
+| `source_type` | `field_survey` / `merchant` / `community` |
+| `evidence` | Referensi struk/label harga opsional (privat dan teredaksi) |
+| `notes` | Stok tidak diketahui, catatan konteks perubahan, **tanpa data pribadi** |
 
-Never copy unrelated personal information from receipts. Obtain consent before photography or publication. Report uncertainty instead of guessing.
+Jangan menyalin informasi pribadi yang tidak relevan dari struk. Minta izin sebelum mengambil foto atau mempublikasikan nama toko.
 
-## 6. Metrics and collection plan
+---
 
-| Metric | Target | Method |
+## 6. Metrics & Collection Plan
+
+| Metrik | Target | Metode Pengukuran |
 |---|---|---|
-| Invited pilot users | 30–50 | Consent-based roster |
-| Active merchants | 5–10 | Actual authorized contributors |
-| Comparison coverage | >=70% valid requests have >=1 complete current option | Analytics with defined denominator |
-| Freshness | Majority eligible observations <=48h | Query by last observation and policy |
-| Task success | Establish baseline and target after prototype | Moderated usability sessions |
-| Estimate variance | Measure, no untested threshold | User-consented actual purchase comparison |
-| Return usage | Measure second-week return among eligible participants | Privacy-minimized event count |
-| Critical incidents | 0 unresolved at release | Security/incident log |
+| **Pengguna pilot terundang** | 30 sampai 50 | Daftar persetujuan sukarela (terpisah dari Git) |
+| **Pedagang aktif** | 5 sampai 10 | Kontributor berkeanggotaan aktif |
+| **Cakupan perbandingan** | >=70% permintaan valid memiliki >=1 opsi lengkap terkini | Analitik dengan penyebut eksplisit (termasuk permintaan tanpa hasil) |
+| **Kesegaran harga** | Mayoritas observasi aktif berusia <=48 jam | Kueri observasi terbaru terhadap batas kebijakan |
+| **Keberhasilan tugas** | Tetapkan baseline dan target pasca-prototipe | Sesi usability terpandu |
+| **Variansi estimasi** | Diukur (tanpa ambang tebakan) | Perbandingan estimasi vs harga beli aktual atas izin peserta |
+| **Penggunaan ulang** | Kunjungan kembali pada minggu kedua | Hitungan event minim-privasi dari peserta eligible |
+| **Insiden kritis** | 0 insiden kritis terbuka saat rilis | Log insiden & keamanan |
 
-Figure outputs should include sample sizes and limitations. Distinguish merchant count from market count and data coverage from stock availability.
+Seluruh laporan angka wajib mencantumkan pembilang, penyebut, ukuran sampel, dan keterbatasan pengukuran.
 
-## 7. Go/no-go criteria
+---
 
-**Go:** users demonstrate recurring usefulness, viable merchant workflow, comparable data, substantial complete comparisons, trustworthy status understanding and technical release gates passed.
+## 7. Go / Revise / Stop Decision Criteria
 
-**Revise:** useful concept but low refresh or confusing variants; reduce geography/commodity scope, improve merchant workflow and repeat.
+- **Go:** pengguna menunjukkan manfaat berulang, alur pembaruan pedagang berkelanjutan, data setara dengan cakupan perbandingan memadai, pengguna memahami status stale/parsial, dan seluruh gerbang rilis teknis lulus.
+- **Revise:** konsep terbukti berguna tetapi pembaruan harga terlalu jarang atau varian membingungkan -> perkecil cakupan wilayah/komoditas, sederhanakan pembaruan pedagang, lalu uji ulang.
+- **Stop / Pivot:** pasokan data andal tidak dapat dipertahankan atau wawancara membuktikan tidak ada masalah keputusan belanja yang bermakna. Dilarang menggelembungkan jumlah pengguna atau menyisipkan harga fiktif untuk menutupi kegagalan.
 
-**Stop/pivot:** reliable data cannot be acquired sustainably or interviews show no meaningful decision problem. Do not inflate user count or seed fictional observations to conceal failure.
+---
 
 ## 8. Deliverables
 
-Anonymized interview notes, hypothesis matrix, merchant consent log, documented sample dataset, usability report, incident list, metric export, actual versus planned comparison, and decision memo. Store raw personal information separately with restricted access and retention. Portfolio materials must anonymize users and obtain permission when naming real merchants.
+Catatan wawancara anonim, matriks hasil hipotesis, log persetujuan pedagang, dataset sampel terdokumentasi, laporan usability, daftar insiden, ekspor metrik, perbandingan rencana vs aktual, serta memo keputusan akhir. Materi portofolio publik wajib menganonimkan pengguna dan memperoleh izin sebelum menyebut nama pedagang nyata.

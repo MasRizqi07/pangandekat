@@ -1,34 +1,63 @@
-# Architecture Decision Records | PanganDekat
+# Architecture Decision Records (ADRs) | PanganDekat
 
-**Version:** 1.0.0 | **Baseline:** Product owner approved recommended concept and architecture; details subject to verification
+> **Navigasi:** [README](README.md) · [Architecture](Architecture.md) · [Database](Database.md) · [API](API.md) · [Security](Security.md)
 
-Each accepted decision has a rationale, rejected alternative, consequence and revisit trigger. A material change requires a new numbered ADR; retain superseded history. No decision implies implementation complete.
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** 16 Baseline Decisions Recorded · Local Implementation Follows Baseline
 
-| ADR | Status | Decision / rationale | Alternative and trade-off | Revisit trigger |
+> [!NOTE]
+> Setiap keputusan signifikan mencatat alasan, alternatif yang ditolak beserta *trade-off*-nya, serta pemicu peninjauan ulang (*revisit trigger*). Perubahan material memerlukan nomor ADR baru sambil mempertahankan riwayat ADR lama (`Superseded`).
+
+---
+
+## Ringkasan Keputusan Arsitektur
+
+| ADR | Status | Keputusan & Rasional | Alternatif & Trade-off | Pemicu Peninjauan Ulang (Revisit Trigger) |
 |---|---|---|---|---|
-| ADR-001 | Accepted baseline | Modular monolith NestJS for limited team/transactions/deployment | Microservices distribute complexity and operations prematurely; monolith needs module boundaries | Independent scale/team/release bottlenecks proven |
-| ADR-002 | Accepted baseline | TypeScript strict, Next.js web + NestJS API, pnpm/Turbo | Single full-stack framework simpler but separates API contract less; two apps increase deploy overhead | Maintenance cost or product needs invalidate separation |
-| ADR-003 | Accepted baseline | PostgreSQL/Prisma for transactional history, relational integrity and audit | Document DB flexible but relational queries/constraints harder; Prisma limitations may need reviewed SQL | Evidence of query fit or required feature unavailable |
-| ADR-004 | Accepted baseline | Versioned REST/OpenAPI for public/protected resource contracts | GraphQL flexible but extra authorization/cache complexity; tRPC tight client coupling | Multiple clients/requirements justify change |
-| ADR-005 | Accepted baseline | Mobile-first responsive PWA, native apps deferred | Native apps improve some device features but require more code/distribution | Proven device/browser capability gap and demand |
-| ADR-006 | Accepted baseline | Immutable price observations with source/time/variant and explicit correction | Overwrite latest simpler but loses history and trust | Retention/privacy obligations demand narrower storage, handled safely |
-| ADR-007 | Accepted baseline | Community reports pending human review; attributed merchant updates scoped, suspicious data held | Direct crowdsourcing faster but risks false prices and trust | Quality metrics support reviewed automation with human fallback |
-| ADR-008 | Accepted baseline | P0 deterministic exact price comparison; AI/OCR P2 | AI prediction attractive but insufficient data and trust risk | Labeled data, measured accuracy/benefit/privacy |
-| ADR-009 | Accepted baseline | Managed providers Vercel/Railway/Supabase | Self-managed VPS/complex cloud increases operator work; managed services introduce cost/lock-in | Provider capability, cost, reliability or portability constraints |
-| ADR-010 | Proposed technical detail | Managed auth; Nest verifies token + server role/member lookup; no direct private data access | Custom credentials/role in client simpler superficially but insecure; provider dependency | Auth integration proof or security model needs change |
-| ADR-011 | Proposed technical detail | Exact integer IDR, canonical base units, per-line half-up; no incompatible conversions | Float/normalized displayed unit price quicker but wrong rounding | Pack-purchase constraints discovered; adjust documented rule |
-| ADR-012 | Proposed technical detail | Complete fresh baskets only ranked; partial/unknown travel separate | Rank partial total gives deceptive results | User testing reveals alternative safe presentation |
-| ADR-013 | Proposed technical detail | Manual consented ingestion first; official adapter disabled until access/terms validated | Depend on scraping/API assumption risks legal and technical blockage | Authorized interface and data mapping verified |
-| ADR-014 | Proposed technical detail | Redis/BullMQ/PostGIS as needed, not required foundation | Premature complexity vs later rework | Measured workload or geographic search justification |
-| ADR-015 | Proposed technical detail | Public read without login; guest transient local basket | Mandatory login enables persistence but harms access | Privacy/accessibility/user evidence warrants adjustment |
-| ADR-016 | Proposed technical detail | Optional evidence only with private storage/content validation | Public upload or unscanned files unsafe; disabling loses proof richness | Secure evidence flow verified |
+| **ADR-001** | `Accepted` | **Modular monolith NestJS** untuk tim kecil, integritas transaksi tunggal, dan operasi sederhana | Microservices menyebar kompleksitas jaringan & deployment terlalu dini; monolith menuntut disiplin batas modul | Bottleneck skala, kepemilikan tim, atau siklus rilis independen terbukti |
+| **ADR-002** | `Accepted` | **TypeScript strict**, Next.js web + NestJS API dalam monorepo `pnpm` + Turborepo | Satu framework full-stack lebih ringkas namun kurang memisahkan batas kontrak API; dua aplikasi menambah beban deploy | Biaya pemeliharaan atau kebutuhan produk menggugurkan pemisahan |
+| **ADR-003** | `Accepted` | **PostgreSQL + Prisma** (dengan SQL migrasi tertinjau untuk RLS & indeks parsial) demi integritas relasional, riwayat, dan audit | Document DB fleksibel namun lemah pada kueri relasional & constraint kompleks | Bukti kebutuhan pola akses data yang tidak cocok di PostgreSQL |
+| **ADR-004** | `Accepted` | **Versioned REST (`/api/v1`)** + kontrak OpenAPI untuk publik & terproteksi | GraphQL menambah kompleksitas otorisasi & cache; tRPC mengikat ketat ke satu klien TS | Muncul kebutuhan multi-klien yang membenarkan protokol lain |
+| **ADR-005** | `Accepted` | **Mobile-first responsive Web PWA**; aplikasi native ditunda | Native app memberi akses perangkat lebih dalam tetapi melipatgandakan kode & distribusi | Celah kapabilitas browser terbukti menghambat adopsi nyata |
+| **ADR-006** | `Accepted` | **Observasi harga *immutable* (*append-only*)** dengan sumber/waktu/varian dan penarikan eksplisit (`withdrawn`) | Menimpa harga terbaru lebih sederhana tetapi menghancurkan riwayat dan kepercayaan | Kewajiban retensi/privasi menuntut pemangkasan yang ditangani secara aman |
+| **ADR-007** | `Accepted` | **Laporan komunitas `PENDING` wajib moderasi manusia**; pembaruan pedagang terikat keanggotaan aktif | Crowdsourcing langsung lebih cepat namun rawan spam, manipulasi harga, dan hilangnya kepercayaan | Metrik kualitas historis mendukung otomasi tertinjau dengan fallback manusia |
+| **ADR-008** | `Accepted` | **Perbandingan deterministik eksak pada P0**; AI/OCR ditunda ke P2 | Prediksi AI menarik tetapi rawan halusinasi dan merusak kepercayaan saat data belum cukup | Dataset berlabel memadai, akurasi & manfaat terukur, dan tinjauan privasi selesai |
+| **ADR-009** | `Accepted` | **Managed cloud (Vercel, Railway, Supabase)** untuk memangkas beban administrasi server | VPS mandiri/Kubernetes meningkatkan beban operasi solo; managed service membawa risiko biaya & *vendor lock-in* | Kendala kapabilitas, biaya, keandalan, atau portabilitas provider |
+| **ADR-010** | `Implemented Locally / Live Pending` | **Managed Auth (Supabase)**; NestJS memverifikasi JWT (`ES256`/`RS256` JWKS) + lookup peran/keanggotaan server; nol akses DB langsung dari browser (RLS) | Auth kustom atau cek peran di klien tampak mudah namun rawan celah keamanan fatal | Bukti integrasi staging atau perubahan model keamanan |
+| **ADR-011** | `Implemented` | **Uang integer IDR (`BigInt`)**, satuan kanonik (`g`/`ml`), pembulatan *half-up* per baris; tanpa konversi lintas dimensi | Float JS atau harga satuan terbulat lebih cepat ditulis namun menimbulkan galat pembulatan | Ditemukan aturan pembelian per kemasan tetap di lapangan |
+| **ADR-012** | `Implemented` | **Hanya keranjang lengkap & segar (<=48 jam) yang diperingkat**; opsi parsial & ongkos kosong (`null`) dipisahkan tegas | Memeringkat total parsial memberi ilusi seolah toko lebih murah padahal item kurang | Uji kegunaan membuktikan presentasi alternatif yang tetap aman |
+| **ADR-013** | `Accepted` | **Ingesti manual/pedagang berizin terlebih dahulu**; adapter sumber resmi (PIHPS/Bapanas) nonaktif hingga izin jelas | Bergantung pada scraping/asumsi API berisiko blokir hukum dan teknis | Antarmuka resmi berizin dan pemetaan varian terverifikasi |
+| **ADR-014** | `Accepted` | **Redis, BullMQ, dan PostGIS ditunda** sampai terbukti dibutuhkan | Menghindari kompleksitas prematur vs potensi pekerjaan ulang di masa depan | Beban kueri, rate limit multi-instance, atau pencarian geografis terukur |
+| **ADR-015** | `Implemented` | **Baca publik tanpa login**; keranjang tamu disimpan sementara di perangkat | Login wajib mempermudah persistensi namun menurunkan aksesibilitas awal secara drastis | Bukti privasi/pengguna mengharuskan penyesuaian |
+| **ADR-016** | `Implemented (Disabled in P0)` | **Unggah bukti opsional hanya jika storage privat & pemindaian konten aman tersedia**; jika belum, dinonaktifkan di P0 (`PD-026`) | Unggah publik atau tanpa scan tidak aman; mematikan sementara mengurangi kekayaan bukti | Alur unggah privat tervalidasi dan aman telah siap |
 
-## ADR template
+---
 
-**ID/date/status/owner:** Proposed, Accepted, Superseded, Rejected.
+## Template Pembuatan ADR Baru
 
-Context: concrete problem and evidence. Decision: precise scope. Alternatives: viable choices, cost/complexity/security. Consequences: positive, negative, migration/rollback. Verification: tests, benchmark, user research. Revisit trigger: measurable condition. Approver: product owner. Related requirement/incident links.
+Setiap penambahan ADR baru di dokumen ini (atau di `docs/adr/` untuk catatan panjang) harus mengikuti struktur berikut:
 
-## Review gates
+```markdown
+### ADR-0XX: Judul Singkat Keputusan
 
-Verify official integration permission, working name clearance, provider configuration, JWT verification path, exact unit policy, PWA browser support, cost cap, backup restore and real pilot. Record new ADRs if evidence changes baseline. Proposed technical details remain implementable defaults but must be reviewed before irreversible decisions.
+- **Tanggal:** YYYY-MM-DD
+- **Status:** Proposed | Accepted | Superseded | Rejected
+- **Owner / Approver:** Rizqi
+
+**Konteks:** Masalah konkret, kendala, dan bukti yang mendasari keputusan.
+**Keputusan:** Ruang lingkup keputusan secara presisi.
+**Alternatif:** Opsi lain yang dipertimbangkan beserta biaya, kompleksitas, dan dampak keamanan.
+**Konsekuensi:** Dampak positif, dampak negatif, serta implikasi migrasi dan rollback.
+**Verifikasi:** Tes, benchmark, atau riset yang membuktikan keputusan ini bekerja.
+**Revisit Trigger:** Kondisi terukur yang mengharuskan keputusan ditinjau ulang.
+```
+
+---
+
+## Open Review Gates Before Staging & Pilot
+
+Sebelum keputusan permanen di lingkungan staging/produksi, verifikasi hal berikut:
+1. Izin penggunaan sumber resmi (PIHPS/Bapanas) bila akan diintegrasikan.
+2. Pemeriksaan merek dagang dan ketersediaan domain untuk nama kerja *PanganDekat*.
+3. Pengujian konfigurasi provider live (Supabase Auth OTP + JWKS, connection pooler UTC, RLS).
+4. Penetapan kamus 10 sampai 15 varian setara dan kebijakan jendela kesegaran pasca-riset lapangan.
+5. Persetujuan batas biaya bulanan cloud dan uji pemulihan backup terisolasi di lingkungan target.
