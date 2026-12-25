@@ -14,10 +14,11 @@
     "build": "pnpm db:generate && pnpm -r build",
     "start": "node scripts/serve.mjs",
     "dev": "pnpm build && pnpm start",
-    "test": "node --import tsx --test apps/api/test/compare.test.ts",
+    "test": "node --import tsx --test apps/api/test/compare.test.ts apps/api/test/auth.test.ts",
     "test:integration": "node --test apps/api/test/api.test.mjs",
     "test:e2e": "playwright test",
-    "benchmark": "node scripts/benchmark.mjs"
+    "benchmark": "node scripts/benchmark.mjs",
+    "test:pilot": "node --env-file-if-exists=.env apps/api/test/pilot.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

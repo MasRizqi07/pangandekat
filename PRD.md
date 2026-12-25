@@ -1,129 +1,180 @@
-# Product Requirements Document | PanganDekat
+# Product Requirements Document (PRD) | PanganDekat
 
-**Version:** 1.0.0 | **Owner:** Rizqi | **Date:** 2026-12-20 | **Status:** Approved concept, requirements pending user validation
+> **Navigasi:** [README](README.md) · [Context](Context.md) · [Research](Research.md) · [Design](Design.md) · [Backlog](Backlog.md) · [Testing](Testing.md)
 
-## 1. Executive summary
+**Version:** 1.1.0 | **Owner:** Rizqi | **Updated:** 2026-12-25 | **Status:** Approved Concept · Local MVP Slice Built · User & Field Validation Pending
 
-PanganDekat reduces information friction during everyday grocery purchasing. It shows attributable, recent price observations, compares equivalent shopping baskets across merchants, and allows users to plan spending. The product serves consumers first and enables participating merchants to update their prices. The initial release must demonstrate real usefulness in one Surabaya neighborhood rather than broad geographic coverage.
+> [!NOTE]
+> Kebutuhan P0 (`FR-01` sampai `FR-16`) telah memiliki implementasi vertikal lokal dengan data sintetis (kecuali unggah bukti opsional yang sengaja dinonaktifkan sesuai `PD-026` dan autentikasi OTP live provider yang belum diuji). Validasi lapangan dan persetujuan pilot tetap terbuka.
 
-## 2. Problem and objective
+---
 
-Evidence: expenditure on the food-category grouping in Indonesia was Rp825,308 per capita per month in 2026 (approximately 49.8% of total consumption in the cited publication); local commodity prices move; official reference dashboards already exist. Research details and qualifications are in [Research.md](Research.md).
+## 1. Executive Summary
 
-Problem hypothesis: consumers cannot always turn broad price information into a location-specific, comparable total shopping estimate. Merchant data may be dispersed, outdated or inconsistent. We need to verify frequency, urgency, current workaround, willingness to contribute and reasons to return.
+PanganDekat mengurangi hambatan informasi saat masyarakat merencanakan belanja kebutuhan pokok sehari-hari. Platform ini menyajikan observasi harga terbaru yang jelas sumber dan waktunya, membandingkan total keranjang belanja setara antar pedagang lokal, dan membantu pengguna mencocokkan rencana belanja dengan batas anggaran. Rilis pilot berfokus membuktikan manfaat nyata di satu kawasan Surabaya sebelum ekspansi geografis apa pun.
 
-**North-star outcome:** useful, trustworthy comparisons of complete baskets by people planning actual purchases.
+---
 
-### Success criteria (targets, not observed results)
+## 2. Problem Statement and Objective
 
-- 5–10 participating merchants, 30–50 users, 10–15 commodity variants/categories at pilot.
-- At least 70% of attempted pilot basket comparisons have at least one complete eligible merchant option.
-- Majority of eligible pilot price observations are updated within 48 hours; monitor by commodity and source.
-- At least 30 pilot users; measure weekly return and repeat comparison without promising a conversion rate.
-- Critical journeys pass E2E, no unresolved critical security issues, backup restore verified, p95 public read endpoints <700 ms under a documented pilot load profile.
-- Measure estimate-versus-purchase variance with consent and coverage; define tolerances after baseline.
+- **Bukti makro terverifikasi:** pengeluaran kelompok makanan di Indonesia tercatat Rp825.308 per kapita per bulan pada publikasi Statistik Makro Sektor Pertanian 2026 (sekitar 49,8% dari total pengeluaran konsumsi dalam klasifikasi tersebut), harga pangan lokal fluktuatif, dan portal referensi resmi telah tersedia (rincian dan batas interpretasi lihat [Research.md](Research.md)).
+- **Hipotesis masalah:** konsumen kesulitan menerjemahkan informasi harga agregat menjadi estimasi total belanja yang setara di tingkat pedagang lokal karena data tersebar, usang, atau berbeda satuan. Frekuensi masalah, solusi alternatif saat ini, serta kemauan kontribusi harus dibuktikan di lapangan.
 
-## 3. Personas and jobs-to-be-done
+**North-Star Outcome:** perbandingan keranjang lengkap yang berguna dan dapat dipercaya oleh pengguna yang sedang merencanakan belanja nyata.
 
-| Persona | Job | Context and constraint |
-|---|---|---|
-| Household shopper | Estimate total for weekly groceries | Limited time and money, may prefer nearby market |
-| Student | Make essentials fit a fixed budget | Low-end phone, uncertain connection, small basket |
-| Worker | Find feasible shopping location quickly | Time and travel cost matter; may shop after work |
-| Merchant operator | Publish current prices accurately | Limited time; bulk entry should be simple |
-| Moderator | Review submissions and investigate disputes | Needs evidence, audit trail, clear status |
+### Success Criteria (Target Pilot, Bukan Hasil Teramati)
 
-Primary initial segment: students and households. Secondary: merchants contributing prices. Government analytics and public API are not initial acquisition targets.
-
-## 4. Product scope and non-goals
-
-| Priority | Scope |
+| Dimensi | Target Pilot |
 |---|---|
-| P0 Must have | Public price/catalog search, region, comparison, shopping planner, budget, authenticated report, merchant portal, moderation, essential security and operations |
-| P1 Should have | Map, notifications, favourites, repeating lists, verification evidence enhancements, public offline reads, improved search |
-| P2 Could have | OCR assistance, anomaly scoring, trends and explainable recommendation experiments |
-| P3 Future | Multi-city, opt-in B2B analytics, authorized partner API |
-| Excluded | Checkout/payment, delivery, marketplace order flow, investment advice, guaranteed savings or stock, automated scraping without authorization |
+| **Skala pilot** | 5 sampai 10 pedagang berizin, 30 sampai 50 pengguna terundang, 10 sampai 15 varian komoditas |
+| **Cakupan perbandingan** | Minimal 70% permintaan perbandingan valid memiliki sedikitnya 1 opsi pedagang lengkap dan terkini |
+| **Kesegaran harga** | Mayoritas observasi aktif diperbarui dalam jendela <=48 jam (dipantau per komoditas dan sumber) |
+| **Retensi pengguna** | Minimal 30 pengguna pilot; ukur kunjungan ulang mingguan dan perbandingan berulang tanpa mengklaim konversi |
+| **Kualitas teknis** | Alur kritis lolos E2E, nol isu keamanan kritis terbuka, restore drill terverifikasi, p95 baca publik <700 ms pada profil beban pilot |
+| **Akurasi estimasi** | Ukur selisih estimasi vs harga beli aktual atas persetujuan peserta; tetapkan toleransi sesudah baseline tersedia |
 
-## 5. User journey
+---
 
-Discover → choose area manually → search commodity → inspect source/time/variant → add quantities → compare complete options → adjust budget or transport → save account list if desired → shop independently → optionally contribute observed price.
+## 3. Personas and Jobs-to-be-Done
 
-Merchant: sign in → authorized membership → select variant and unit → submit price → validation/publish per policy → history and correction via new observation.
-
-Moderator: queue → inspect report/evidence → approve or reject with reason → immutable audit event → published observation only after approval.
-
-## 6. Functional requirements
-
-| ID | Priority | Requirement | Acceptance criterion |
-|---|---|---|---|
-| FR-01 | P0 | Public catalog and variants | Guests can browse/search/filter; variant and unit labels are unambiguous; empty state if no match |
-| FR-02 | P0 | Location selection | User can choose supported city/area without location permission; unsupported area shows coverage gap |
-| FR-03 | P0 | Price listing | Only eligible published data displayed; merchant/source, observation time, unit, variant, freshness visible |
-| FR-04 | P0 | Price detail/history | Show chronological observations and gaps; no invented interpolation; clearly distinguish reference from merchant data |
-| FR-05 | P0 | Guest basket | Add/edit/remove item quantities; validate >0 and allowed unit; survive refresh on same device without sensitive contents |
-| FR-06 | P0 | Authenticated saved basket | Sign-in user can save/retrieve/update own lists; foreign list access denied |
-| FR-07 | P0 | Compare baskets | Compare equivalent variants; calculate price for requested quantity with exact money; show complete vs partial; only complete usable options rank |
-| FR-08 | P0 | Budget | Enter positive spending limit; show estimate, remaining/exceeded amount; transport only included if supplied and labeled; no bank data required |
-| FR-09 | P0 | Account | Sign in/out, token expiry handling, supported recovery; no authentication required for browsing |
-| FR-10 | P0 | Report price | Verified signed-in account submits merchant, variant, unit, observed time, price; receives pending status; optional evidence per policy |
-| FR-11 | P0 | Merchant membership | Admin assigns active membership; seller can edit own merchant only; role enforced server-side |
-| FR-12 | P0 | Merchant update | Authorized merchant submits new observation; prior observation unchanged; validation and audit trace retained |
-| FR-13 | P0 | Moderation | Moderator approves/rejects pending reports with reason; duplicate approval impossible; approval atomically creates observation |
-| FR-14 | P0 | Admin catalog and regions | Admin can create/update permitted metadata; audit; historical variant references preserved |
-| FR-15 | P0 | User privacy controls | Accessible notice and account/data request path; personal data and report evidence not public |
-| FR-16 | P0 | Status and error handling | Loading, offline, empty, partial data, stale, unauthorized and failure states clearly distinguishable |
-| FR-17 | P1 | Map and proximity | Optional permission or manual search; list alternative; travel costs not fabricated |
-| FR-18 | P1 | Notifications | Opt-in alert with unsubscribe; no notification for unverifiable data |
-| FR-19 | P1 | Repeat lists/favourites | Authenticated user can manage own favourites and duplicate lists safely |
-| FR-20 | P1 | Public offline mode | Last synchronized public data labeled stale/offline; no private API cached; submission waits for connection |
-| FR-21 | P2 | OCR/anomaly aid | Candidate extraction reviewed by user/moderator before publication; accuracy monitored |
-| FR-22 | P2 | Trend/recommendation | Explain evidence, completeness, freshness; no unsupported price prediction or guaranteed savings |
-
-## 7. Business rules
-
-- Price is integer IDR amount for an explicit package quantity. Normalize to canonical base units; no comparison across incompatible brands, grades or units unless modeled as an explicit alternative.
-- Published observation is append-only, except restricted correction/withdrawal status and retention handling. Later price is a new record with a distinct timestamp; historical record remains attributable.
-- Freshness threshold is configurable by category and source. Pilot default 48h. Stale data may be displayed as historical, but excluded from current ranking.
-- A missing item makes that merchant partial. UI shows coverage count and missing items; do not rank it against complete baskets.
-- A source reference is never represented as merchant-specific price without evidence. No availability guarantee.
-- Reports pending/rejected are private to submitter, moderators and authorized operations. Evidence is private.
-- Merchant verified label is used only when identity checks were actually performed; community vs merchant vs official reference labels remain separate.
-- Correction: append superseding observation or withdraw invalid observation with a reason, preserving audit trail.
-- Explicitly label transport estimate absent/unknown vs supplied; price-only rank may be shown as such.
-
-## 8. Non-functional requirements
-
-| ID | Area | Requirement and measurement |
+| Persona | Tugas Utama (Job) | Konteks & Kendala |
 |---|---|---|
-| NFR-01 | Performance | Warm public API p95 below 700ms under pilot benchmark (20 concurrent users, seeded realistic data, report actual conditions) |
-| NFR-02 | Web UX | Target mobile LCP <=2.5s, INP <=200ms, CLS <=0.1 measured on representative device/network; lab and field distinguished |
-| NFR-03 | Availability | 99.5% monthly service availability SLO after launch; report actual monitoring period |
-| NFR-04 | Accessibility | Target WCAG 2.2 AA; keyboard, contrast, form errors, reduced motion; test manual and automated |
-| NFR-05 | Compatibility | Modern Chrome/Edge/Firefox/Safari on mobile and desktop with responsive fallback |
-| NFR-06 | Data integrity | Transactions, unique constraints, idempotency, normalized units, no partial publish on rollback |
-| NFR-07 | Security | Verified identity, deny-by-default, rate/size limits, privacy, no client secrets, critical issue gate |
-| NFR-08 | Recoverability | Initial target RPO <=24h, RTO <=4h; restore drill before pilot, actual recovery measured |
-| NFR-09 | Maintainability | Strict TypeScript, documented modular contract, reproducible migration, review and test gate |
-| NFR-10 | Observability | Request ID, structured redacted logs, error monitoring, freshness/coverage dashboard and runbook |
+| **Household shopper** | Mengestimasi total belanja mingguan lintas kebutuhan | Waktu dan anggaran terbatas; sering memprioritaskan pasar dekat rumah |
+| **Student** | Menyusun belanja pokok sesuai uang saku tetap | Ponsel spesifikasi menengah/rendah, jaringan tak selalu stabil, keranjang kecil |
+| **Worker** | Menemukan opsi tempat belanja paling masuk akal secara cepat | Waktu dan ongkos perjalanan berpengaruh; sering belanja sepulang kerja |
+| **Merchant operator** | Mempublikasikan harga terkini secara akurat | Waktu operasional padat; alur pembaruan harus ringkas |
+| **Moderator** | Meninjau laporan komunitas dan menyelesaikan sengketa | Membutuhkan bukti jelas, riwayat harga sebelumnya, dan jejak audit |
 
-## 9. Product analytics (privacy-minimized)
+Segmen awal utama adalah mahasiswa dan rumah tangga; segmen sekunder adalah pedagang kontributor. Analitik pemerintah dan API publik bukan target akuisisi awal.
 
-Track anonymous/coarse region events: price_search, commodity_view, basket_created, comparison_requested, comparison_complete, comparison_partial, report_submitted, report_resolved, merchant_price_published. Avoid raw names, coordinates, basket contents or evidence in analytics/logs. Define denominator, event schema, sampling and retention before publishing metrics.
+---
 
-Core KPI formulas: comparison coverage = requests with >=1 eligible complete merchant / valid comparison requests. Price freshness = eligible observations within threshold / eligible observations in monitored catalog. Repeat use = pilot users returning in another measured week / users eligible to return. Evidence-based benefit = estimate-versus-receipt comparison, not marketing promises.
+## 4. Product Scope and Non-Goals
 
-## 10. Acceptance and release process
+| Prioritas | Ruang Lingkup |
+|---|---|
+| **P0 Must Have** | Eksplorasi harga/katalog publik, pemilihan wilayah, perbandingan keranjang, perencana daftar & anggaran, laporan terautentikasi, portal pedagang, moderasi atomik, keamanan dan operasi inti |
+| **P1 Should Have** | Peta dan jarak kasar, notifikasi opt-in, favorit, daftar berulang, peningkatan bukti verifikasi, mode baca publik offline, pencarian lanjutan |
+| **P2 Could Have** | Bantuan OCR bukti teredaksi, deteksi anomali statistik, eksperimen tren dan rekomendasi yang dapat dijelaskan |
+| **P3 Future** | Multi-kota, analitik agregat B2B opt-in, API mitra berizin |
+| **Excluded (Non-Goals)** | Checkout/pembayaran, kurir/pengiriman, pesanan marketplace, nasihat investasi, jaminan stok/penghematan, scraping otomatis tanpa izin |
 
-Product owner reviews prototype, data dictionary, initial user interviews, and prioritized requirements. P0 only accepted when core guest and authenticated flows function end to end, moderation isolation works, exact comparison behavior is tested, security checks pass, staging supports restoration, and Pilot plan is ready. Release to limited users first and report results with raw evidence. Each later release needs updated changelog, migration review and post-release checks.
+---
 
-## 11. Open questions and decision gates
+## 5. User Journeys
 
-- Are users actually comparing more than one merchant today? How often?
-- Which variants are meaningful and comparable locally? What is a practical refresh interval?
-- Can merchants submit updates themselves, or is field-assisted data collection necessary?
-- Which official data sources permit collection/reuse at the required granularity?
-- What is acceptable estimate variance and basket coverage?
-- Does merchant acquisition produce enough fresh data to justify growth?
+```mermaid
+flowchart LR
+    subgraph Consumer["Alur Konsumen (Tamu -> Akun)"]
+        direction LR
+        C1["Pilih Wilayah Manual"] --> C2["Cari Varian Komoditas"]
+        C2 --> C3["Cek Sumber, Waktu & Riwayat"]
+        C3 --> C4["Tambah ke Daftar & Atur Anggaran"]
+        C4 --> C5["Bandingkan Lengkap vs Parsial"]
+        C5 --> C6["Cetak / Simpan Daftar / Lapor Harga"]
+    end
+```
 
-Do not close these questions from intuition. Capture field evidence. Product owner then accepts, revises or rejects the premise.
+```mermaid
+flowchart LR
+    subgraph Merchant["Alur Pedagang"]
+        direction LR
+        M1["Masuk Akun"] --> M2["Verifikasi Keanggotaan Toko Aktif"]
+        M2 --> M3["Input Varian, Satuan, IDR & Waktu"]
+        M3 --> M4["Append Observasi Baru + Audit"]
+    end
+
+    subgraph Moderator["Alur Moderator"]
+        direction LR
+        R1["Buka Antrean PENDING"] --> R2["Cek Sumber, Waktu & Histori"]
+        R2 --> R3["Approve / Reject + Alasan"]
+        R3 --> R4["Publikasi Atomik + Jejak Audit"]
+    end
+```
+
+---
+
+## 6. Functional Requirements
+
+| ID | Priority | Requirement | Acceptance Criterion |
+|---|---|---|---|
+| `FR-01` | P0 | Katalog publik dan varian | Tamu dapat menjelajah/mencari/menyaring; label varian dan satuan tidak ambigu; status kosong jelas jika tidak cocok |
+| `FR-02` | P0 | Pemilihan lokasi | Pengguna memilih wilayah didukung tanpa izin lokasi; wilayah belum didukung menampilkan informasi cakupan |
+| `FR-03` | P0 | Daftar harga | Hanya data terpublikasi yang memenuhi syarat tampil; pedagang/sumber, waktu observasi, satuan, varian, dan kesegaran terlihat |
+| `FR-04` | P0 | Detail dan riwayat harga | Menampilkan observasi kronologis dan celah data tanpa interpolasi fiktif; membedakan referensi wilayah dari data pedagang |
+| `FR-05` | P0 | Keranjang tamu | Tambah/ubah/hapus jumlah barang; validasi >0 dan satuan valid; bertahan saat refresh di perangkat tanpa menyimpan data sensitif |
+| `FR-06` | P0 | Daftar tersimpan terautentikasi | Pengguna masuk dapat menyimpan/membaca/mengubah/mengarsipkan daftar sendiri; akses ke ID daftar milik orang lain ditolak |
+| `FR-07` | P0 | Perbandingan keranjang | Membandingkan varian setara dengan uang integer eksak; memisahkan opsi lengkap vs parsial; hanya opsi lengkap yang diperingkat |
+| `FR-08` | P0 | Anggaran belanja | Menerima batas anggaran positif; menampilkan estimasi, sisa atau kekurangan; ongkos perjalanan hanya dihitung jika diisi dan berlabel; tanpa data perbankan |
+| `FR-09` | P0 | Akun pengguna | Masuk/keluar, penanganan kedaluwarsa token, dan pemulihan terdukung; penjelajahan publik tetap bebas login |
+| `FR-10` | P0 | Laporan harga komunitas | Akun terverifikasi mengirim pedagang, varian, satuan, waktu observasi, dan harga; status awal `PENDING`; bukti opsional sesuai kebijakan |
+| `FR-11` | P0 | Keanggotaan pedagang | Admin menetapkan/mencabut keanggotaan aktif; pedagang hanya mengubah toko miliknya; ditegakkan di server |
+| `FR-12` | P0 | Pembaruan harga pedagang | Pedagang berwenang menambah observasi baru tanpa menimpa riwayat sebelumnya; tervalidasi dan tercatat di audit |
+| `FR-13` | P0 | Moderasi laporan | Moderator menyetujui/menolak laporan `PENDING` dengan alasan wajib; persetujuan ganda mustahil; persetujuan menerbitkan observasi secara atomik |
+| `FR-14` | P0 | Admin katalog & wilayah | Admin mengelola metadata yang diizinkan dengan audit; referensi varian historis tetap terjaga |
+| `FR-15` | P0 | Kontrol privasi pengguna | Pemberitahuan privasi dan permintaan akses/koreksi/penghapusan tersedia; data pribadi dan bukti tidak pernah publik |
+| `FR-16` | P0 | Penanganan status & galat | Status *loading*, *offline*, *empty*, *partial*, *stale*, *unauthorized*, dan gagal layanan dibedakan secara jelas dan actionable |
+| `FR-17` | P1 | Peta & kedekatan | Izin lokasi opsional atau pencarian manual; alternatif daftar tetap utama; ongkos perjalanan tidak dikarang |
+| `FR-18` | P1 | Notifikasi | Peringatan opt-in dengan opsi berhenti berlangganan; tidak ada notifikasi dari data tak terverifikasi |
+| `FR-19` | P1 | Daftar berulang & favorit | Pengguna terautentikasi mengelola favorit dan duplikasi daftar sendiri secara aman |
+| `FR-20` | P1 | Mode baca publik offline | Data publik terakhir bertanda stale/offline; tidak ada API privat yang di-cache; pengiriman menunggu koneksi |
+| `FR-21` | P2 | Bantuan OCR & anomali | Hasil ekstraksi wajib ditinjau pengguna/moderator sebelum publikasi; akurasi dipantau |
+| `FR-22` | P2 | Tren & rekomendasi | Menjelaskan bukti, kelengkapan, dan kesegaran; tanpa prediksi harga atau jaminan penghematan tanpa dasar |
+
+---
+
+## 7. Business Rules
+
+1. Harga disimpan sebagai integer IDR untuk kuantitas paket eksplisit dan dinormalisasi ke satuan dasar kanonik (`g`/`ml`). Dilarang membandingkan merek, mutu, atau satuan yang tidak kompatibel.
+2. Observasi terpublikasi bersifat *append-only*, kecuali status penarikan (`withdrawn`) dengan alasan dan kebijakan retensi.
+3. Batas kesegaran dapat dikonfigurasi per kategori/sumber dengan baseline pilot **48 jam inklusif**. Data kedaluwarsa boleh tampil di riwayat, tetapi dikecualikan dari peringkat terkini.
+4. Kekurangan satu item saja menjadikan opsi pedagang berstatus **parsial** (`goodsEstimateIdr: null`) dan tidak diperingkat bersama keranjang lengkap.
+5. Data referensi wilayah tidak pernah ditampilkan sebagai penawaran toko. Tidak ada jaminan ketersediaan stok.
+6. Laporan `PENDING` dan `REJECTED` bersifat privat bagi pelapor, moderator, dan operator berwenang. Bukti lampiran bersifat privat.
+7. Label "terverifikasi" hanya boleh dipakai jika verifikasi identitas benar-benar dilakukan; label sumber tetap terpisah.
+8. Koreksi dilakukan lewat observasi pengganti baru atau penarikan dengan alasan dan jejak audit.
+9. Ongkos perjalanan yang kosong (`null`) harus dibedakan secara tegas dari ongkos bernilai nol (`Rp0`).
+
+---
+
+## 8. Non-Functional Requirements
+
+| ID | Area | Persyaratan & Cara Pengukuran |
+|---|---|---|
+| `NFR-01` | Performance | p95 baca API publik <700 ms pada benchmark beban pilot (20 klien serentak, dataset realistis, laporkan kondisi aktual) |
+| `NFR-02` | Web UX | Target seluler LCP <=2,5 dtk, INP <=200 ms, CLS <=0,1; pisahkan pengukuran lab dari pengukuran lapangan |
+| `NFR-03` | Availability | SLO ketersediaan bulanan 99,5% pasca-peluncuran dengan periode observasi dilaporkan jujur |
+| `NFR-04` | Accessibility | Target WCAG 2.2 AA: navigasi keyboard, kontras, asosiasi galat formulir, *reduced motion*; uji otomatis + manual |
+| `NFR-05` | Compatibility | Browser modern (Chrome/Edge/Firefox/Safari) di ponsel dan desktop dengan tata letak responsif |
+| `NFR-06` | Data integrity | Transaksi atomik, *unique constraints*, idempotensi, satuan ternormalisasi, nol publikasi parsial saat rollback |
+| `NFR-07` | Security | Identitas terverifikasi, *deny-by-default*, batas laju/ukuran, privasi, tanpa rahasia di klien, gerbang nol temuan kritis |
+| `NFR-08` | Recoverability | Target awal RPO <=24 jam, RTO <=4 jam; latihan restore sebelum pilot dengan waktu pemulihan terukur |
+| `NFR-09` | Maintainability | TypeScript strict, kontrak modular terdokumentasi, migrasi deterministik, review dan evidence gate |
+| `NFR-10` | Observability | Request ID, log terstruktur teredaksi, pemantauan galat, metrik kesegaran/cakupan, dan runbook |
+
+---
+
+## 9. Privacy-Minimized Product Analytics
+
+Catat event tingkat wilayah kasar/anonim: `price_search`, `commodity_view`, `basket_created`, `comparison_requested`, `comparison_complete`, `comparison_partial`, `report_submitted`, `report_resolved`, `merchant_price_published`. Dilarang merekam nama pengguna, koordinat presisi, isi keranjang mentah, atau bukti lampiran di analitik/log.
+
+**Rumus KPI inti:**
+- **Comparison Coverage** = permintaan perbandingan valid dengan >=1 opsi lengkap / total permintaan perbandingan valid.
+- **Price Freshness** = observasi eligible dalam jendela 48 jam / total observasi eligible dalam katalog pantauan.
+- **Repeat Use** = pengguna pilot yang kembali pada minggu terukur berikutnya / total pengguna eligible.
+- **Evidence-Based Benefit** = perbandingan estimasi vs struk nyata berizin, bukan klaim pemasaran.
+
+---
+
+## 10. Acceptance, Release Process & Open Gates
+
+P0 baru dinyatakan diterima penuh setelah alur tamu dan terautentikasi berjalan end-to-end, isolasi moderasi dan akurasi perbandingan lolos pengujian, pemeriksaan keamanan bersih, staging mendukung pemulihan, dan rencana pilot siap dijalankan.
+
+### Pertanyaan Terbuka (Wajib Dijawab Lewat Riset Lapangan)
+
+1. Apakah pengguna saat ini membandingkan lebih dari satu pedagang? Seberapa sering?
+2. Varian komoditas apa saja yang paling bermakna dan setara secara lokal? Berapa interval pembaruan yang realistis?
+3. Apakah pedagang sanggup memperbarui harga mandiri, atau diperlukan pendampingan survei lapangan?
+4. Sumber data resmi mana yang secara sah mengizinkan pemakaian ulang pada granularitas yang dibutuhkan?
+5. Berapa selisih estimasi dan tingkat cakupan keranjang yang masih dianggap berguna oleh pengguna?
+6. Apakah operasional akuisisi dan pembaruan pedagang berkelanjutan untuk mendasari ekspansi?

@@ -1,85 +1,96 @@
 # Implementation Backlog | PanganDekat
 
-**Version:** 1.0.0 | **Status:** Local implementation in progress. Evidence update 2026-12-22
+> **Navigasi:** [README](README.md) · [Roadmap](Roadmap.md) · [PRD](PRD.md) · [Master Plan](MASTER_IMPLEMENTATION_PLAN.md) · [Phase 1 Evidence](docs/product/PHASE1-EVIDENCE.md)
 
-- PD-001–006 remain open for primary discovery, policy calibration, moderated design validation and review. Owner approved starting the implementation in parallel.
-- PD-007–017 have a runnable local slice. Two local migrations, a synthetic seed, comparison and budget flows are exercised. The CI file has not run remotely. No staging or published OpenAPI verification.
-- PD-018–027 have local role and browser coverage. Provider OTP/JWKS and real devices are unverified. Upload disabled per PD-026.
-- PD-028–032 have local coverage metrics, tests, short benchmark and isolated restore checks only. Pilot evidence, operational review and remote gates remain open.
-- PD-033–034 and later priorities remain gated by pilot consent, sources and deployment. See [README.md](README.md) for reproducible commands.
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local MVP Slice & Synthetic Scale Verified · Discovery, Live Provider & Pilot Gates Open
 
-## 1. Planning conventions
+> [!IMPORTANT]
+> **Ringkasan Status Aktual (per commit `8560e7b`):**
+> - **`PD-001`–`PD-006`:** Masih **terbuka** untuk riset lapangan primer, kalibrasi kebijakan varian, uji kegunaan terpandu, dan review akhir. Pemilik menyetujui implementasi teknis paralel.
+> - **`PD-007`–`PD-017`:** **Slice lokal terverifikasi.** Monorepo, dua migrasi SQL + RLS, seed sintetis, eksplorasi publik, paginasi kursor, perbandingan `BigInt`, anggaran, cetak daftar, dan CI berjalan (staging & publikasi OpenAPI masih terbuka).
+> - **`PD-018`–`PD-027`:** **Cakupan lokal & offline terverifikasi.** Peran, kepemilikan daftar, moderasi atomik, keanggotaan toko, verifikasi JWKS `ES256`/`RS256` offline, dan E2E Chromium + WebKit lulus. OTP/JWKS live Supabase dan perangkat fisik nyata belum diuji. Upload bukti dinonaktifkan sesuai `PD-026`.
+> - **`PD-028`–`PD-032`:** **Bukti lokal tersedia.** Uji skala pilot sintetis 13.408 baris (`pnpm test:pilot`), benchmark lokal, audit dependensi, dan restore drill Windows terisolasi lolos. Staging cloud, pemantauan eksternal, dan tinjauan keamanan akhir masih terbuka.
+> - **`PD-033`–`PD-034` & P1–P3:** Terkunci sampai persetujuan pilot, sumber data berizin, dan kesiapan staging selesai.
 
-Epics E0–E9 correspond to roadmap milestones. Priorities P0/P1/P2/P3 as defined in PRD. Story points are relative planning estimates, not hour guarantees. Owners are roles; Rizqi is accountable. Dependencies may be revised by approved ADR/PRD changes. Each story requires acceptance proof and relevant tests.
+---
 
-## 2. Ordered P0 backlog
+## 1. Planning Conventions
 
-| ID | Work item | Depends on | Acceptance evidence | Points |
-|---|---|---|---|---:|
-| PD-001 | Interview users; map current workflow | none | 15–20 anonymized notes; recurring/severity/non-demand evidence | 3 |
-| PD-002 | Merchant sample and source access review | none | 5–10 candidate contacts/consent path; actual sample units; official access pending/approved state | 5 |
-| PD-003 | Competitor and hypothesis review | 001,002 | Decision memo with go/revise/stop; source references | 3 |
-| PD-004 | Prototype discovery→basket→compare | 003 | mobile/desktop flow; moderated tasks; stale/partial comprehension | 5 |
-| PD-005 | Approve variant dictionary and freshness policy | 002,003 | comparable variants, conversion rules, sample dataset, policy version | 3 |
-| PD-006 | Architecture/security/API review | 003,005 | ADR, schema/API contract, threat outcomes, cost assumptions | 3 |
-| PD-007 | Initialize pnpm monorepo with web/API | 006 | reproducible install, lint/type/build, README; raw logs | 5 |
-| PD-008 | Local DB and baseline Prisma migration | 007 | isolated migrate/seed, constraints, test connection | 5 |
-| PD-009 | CI and staging skeleton | 007,008 | passing PR checks, health endpoints, staging only | 5 |
-| PD-010 | Region/catalog/variant read + admin seed process | 005,008 | typed DTOs, data constraints, guest region/catalog test | 5 |
-| PD-011 | Merchant metadata and source schema | 008,010 | active merchant scoped to region, source kinds distinct | 3 |
-| PD-012 | Observation query/history and freshness logic | 010,011 | latest deterministic; reference vs merchant; stale/withdraw tests | 5 |
-| PD-013 | Public price explorer + detail | 012,004 | phone/desktop, no login, source/time/unit/empty states | 5 |
-| PD-014 | Pure basket comparison engine | 012,005 | exact rounding, stale/missing/partial, travel null tests | 8 |
-| PD-015 | Comparison endpoint + typed client | 014 | bounded request, contract, sorted complete vs partial, rate policy | 5 |
-| PD-016 | Guest shopping list UI and budget | 013,015 | add/delete/edit, refresh, budget comparison and empty/error | 5 |
-| PD-017 | Comparison screen | 015,016 | breakdown and data limitation; complete/partial clear; E2E | 5 |
-| PD-018 | Supabase Auth integration and API guards | 007,006 | verified token/claims; public/protected route negative tests | 5 |
-| PD-019 | Own saved list persistence and budget | 016,018,008 | CRUD ownership, guest save transition; foreign ID denial | 5 |
-| PD-020 | Merchant membership and permissions | 018,011 | admin grant/revoke, scope and active status tests | 5 |
-| PD-021 | Merchant update and history UI/API | 020,012 | append-only update, audit, cross-merchant tests | 5 |
-| PD-022 | Community price report | 018,011,010 | idempotent pending, validation, status own-only | 5 |
-| PD-023 | Moderation approve/reject transaction | 022,012 | atomic publish, duplicate approval concurrency, reject no publication | 8 |
-| PD-024 | Moderator portal and audit review | 023,004 | queue, reason, conflict state and audit; role E2E | 5 |
-| PD-025 | Price correction/withdrawal | 012,023 | reason/audit; current selection/history tests | 3 |
-| PD-026 | Optional evidence upload security gate | 022,018 | private upload/read, size/type/content verification or explicitly disable | 5 |
-| PD-027 | Responsive, accessibility and PWA baseline | 013,017,024 | device tests, keyboard/labels/contrast, manifest; offline P1 | 5 |
-| PD-028 | Data ingestion workflow and quality metrics | 012,021,023 | manual approved data, schema/dedup, freshness/coverage metrics | 5 |
-| PD-029 | Security/privacy hardening | 018,020,023,026 | threat tests, CORS limits, secrets and privacy notice; no critical findings | 8 |
-| PD-030 | Automated E2E and contract coverage | 017,019,021,024 | core roles, negative cases, reproducible CI results | 5 |
-| PD-031 | Performance and operational observability | 009,028,030 | pilot load results, redacted logging, alerts and health | 5 |
-| PD-032 | Release and recovery drill | 029,030,031 | staging migration, isolated restore, rollback plan and owner approval | 5 |
-| PD-033 | Pilot onboarding and monitoring | 032,002 | consented users/merchant/data; daily review; actual metrics | 5 |
-| PD-034 | Pilot evaluation and remediation | 033 | full evidence report, go/revise/stop decision, defects addressed | 5 |
+Epic `E0` sampai `E9` selaras dengan milestone di [Roadmap.md](Roadmap.md). Prioritas `P0`/`P1`/`P2`/`P3` mengacu pada [PRD.md](PRD.md). Story points adalah estimasi ukuran relatif, bukan jaminan jam kerja. Setiap item memerlukan bukti penerimaan dan pengujian yang relevan sebelum dinyatakan `Done`.
 
-All point estimates must be recalibrated after first sprint. Do not use points to fabricate velocity. PD-026 optional implementation may be deferred if private evidence cannot be securely supported; structured reports remain mandatory.
+---
 
-## 3. P1 backlog (not scheduled until P0 evaluation)
+## 2. Ordered P0 Backlog
 
-| ID | Item | Gate |
+| ID | Work Item | Depends On | Status Aktual | Acceptance Evidence | Pts |
+|---|---|---|---|---|---:|
+| `PD-001` | Wawancara pengguna; petakan alur belanja saat ini | none | Open | 15 sampai 20 catatan anonim; bukti masalah berulang dan jawaban negatif | 3 |
+| `PD-002` | Sampel pedagang & tinjauan izin sumber data | none | Open | 5 sampai 10 calon mitra & jalur persetujuan; sampel satuan aktual; status izin sumber resmi | 5 |
+| `PD-003` | Tinjauan kompetitor & hipotesis (`H1`–`H6`) | `001`, `002` | Open | Memo keputusan *go/revise/stop* beserta referensi sumber | 3 |
+| `PD-004` | Validasi prototipe discovery -> basket -> compare | `003` | Open (UI lokal siap diuji) | Alur mobile/desktop; tugas terpandu; bukti pemahaman stale/parsial | 5 |
+| `PD-005` | Tetapkan kamus varian & kebijakan kesegaran | `002`, `003` | Open (baseline 48 jam di kode) | Varian setara, aturan konversi, dataset sampel, versi kebijakan | 3 |
+| `PD-006` | Review arsitektur, keamanan & kontrak API | `003`, `005` | Open | ADR, kontrak skema/API, tinjauan ancaman, asumsi biaya | 3 |
+| `PD-007` | Inisialisasi monorepo pnpm + web/API | `006` | Local Verified | Install deterministik, `check:workspace`, lint/type/build, README | 5 |
+| `PD-008` | DB lokal & migrasi Prisma baseline (+ RLS) | `007` | Local Verified | Migrasi terisolasi (`001_init`, `002_access`), constraints, jam UTC | 5 |
+| `PD-009` | CI & kerangka staging | `007`, `008` | CI Verified · Staging Open | CI PR checks (Node 24, PG 18, Chromium, WebKit), health endpoints | 5 |
+| `PD-010` | Baca wilayah/katalog/varian + seed admin | `005`, `008` | Local Verified | DTO ketat, constraints data, tes tamu wilayah/katalog | 5 |
+| `PD-011` | Metadata pedagang & skema sumber | `008`, `010` | Local Verified | Pedagang aktif per wilayah, pemisahan `sourceKind` | 3 |
+| `PD-012` | Kueri observasi, riwayat 30 hari & kesegaran | `010`, `011` | Local Verified | Urutan terbaru deterministik, batas 48 jam inklusif, uji penarikan | 5 |
+| `PD-013` | Eksplorasi harga publik & halaman detail | `012`, `004` | Local Verified | Ponsel/desktop, tanpa login, sumber/waktu/satuan/empty states | 5 |
+| `PD-014` | Mesin perbandingan keranjang murni (`BigInt`) | `012`, `005` | Local Verified | Pembulatan *half-up*, stale/missing/parsial, ongkos `null` vs `0` | 8 |
+| `PD-015` | Endpoint perbandingan & klien terketik | `014` | Local Verified | Request terbatas (1–30 item), kontrak ketat, rate limit | 5 |
+| `PD-016` | UI daftar belanja tamu, anggaran & cetak | `013`, `015` | Local Verified | Tambah/ubah/hapus, tahan refresh, anggaran & cetak tanpa login | 5 |
+| `PD-017` | Layar perbandingan lengkap vs parsial | `015`, `016` | Local Verified | Rincian baris, batas data, ongkos per toko, E2E Chromium/WebKit | 5 |
+| `PD-018` | Integrasi Supabase Auth & API guards | `007`, `006` | Partial (Offline JWKS Verified) | Verifikasi `ES256`/`RS256` offline lolos; uji OTP live staging terbuka | 5 |
+| `PD-019` | Persistensi daftar tersimpan & anggaran milik sendiri | `016`, `018`, `008` | Local Verified | CRUD kepemilikan, arsipkan daftar, penolakan ID milik orang lain | 5 |
+| `PD-020` | Keanggotaan pedagang & hak akses | `018`, `011` | Local Verified | Admin grant/revoke, cakupan per toko, tes keanggotaan dicabut | 5 |
+| `PD-021` | Pembaruan harga & riwayat portal pedagang | `020`, `012` | Local Verified | Observasi *append-only*, idempotensi, audit, tes lintas toko | 5 |
+| `PD-022` | Pelaporan harga komunitas | `018`, `011`, `010` | Local Verified | `Idempotency-Key`, status awal `PENDING`, akses status milik sendiri | 5 |
+| `PD-023` | Transaksi moderasi approve/reject atomik | `022`, `012` | Local Verified | Publikasi atomik, anti *self-approval*, tes konkurensi ganda | 8 |
+| `PD-024` | Portal moderator & tinjauan audit | `023`, `004` | Local Verified | Antrean, alasan wajib, konflik status, audit; E2E peran | 5 |
+| `PD-025` | Koreksi & penarikan harga (*withdraw*) | `012`, `023` | Local Verified | Alasan wajib + audit; pengecualian harga aktif & riwayat | 3 |
+| `PD-026` | Gerbang keamanan unggah bukti opsional | `022`, `018` | Explicitly Disabled in P0 | Laporan terstruktur aktif; unggah berkas dimatikan sampai pemindaian aman tersedia | 5 |
+| `PD-027` | Responsivitas, aksesibilitas & PWA baseline | `013`, `017`, `024` | Partial (Browser Verified) | Axe terang/gelap, keyboard, manifest PWA; perangkat fisik nyata terbuka | 5 |
+| `PD-028` | Alur ingesti data & metrik kualitas | `012`, `021`, `023` | Partial (Local Coverage) | Tampilan cakupan & seed tervalidasi; data lapangan nyata terbuka | 5 |
+| `PD-029` | Pengerasan keamanan & privasi | `018`, `020`, `023`, `026` | Partial (Local Hardened) | RLS, `helmet`, rate limit, permintaan privasi; audit pra-staging terbuka | 8 |
+| `PD-030` | Cakupan E2E otomatis & kontrak | `017`, `019`, `021`, `024` | Local & CI Verified | 11 unit, 2 integrasi, 17 E2E Chromium & WebKit; OpenAPI terbitan terbuka | 5 |
+| `PD-031` | Performa & observabilitas operasional | `009`, `028`, `030` | Partial (Local Scale Verified) | Uji skala 13.408 baris (p95 <700 ms), log teredaksi; monitoring cloud terbuka | 5 |
+| `PD-032` | Latihan rilis & pemulihan bencana | `029`, `030`, `031` | Partial (Local Restore Verified) | Restore drill lokal Windows lulus; staging migration & persetujuan pemilik terbuka | 5 |
+| `PD-033` | Onboarding pilot & pemantauan harian | `032`, `002` | Gated | Peserta & pedagang berizin; tinjauan kualitas dan metrik aktual harian | 5 |
+| `PD-034` | Evaluasi pilot & remediasi | `033` | Gated | Laporan bukti lengkap, keputusan *go/revise/stop*, perbaikan cacat kritis | 5 |
+
+---
+
+## 3. P1 Backlog (Ditunda Hingga Evaluasi P0 Selesai)
+
+| ID | Item | Gerbang Masuk (Gate) |
 |---|---|---|
-| PD-101 | Map and coarse proximity with list fallback | Valid location data/consent; map tile license |
-| PD-102 | Notification subscriptions and background delivery | Opt-in, unsubscribe, durable idempotent jobs |
-| PD-103 | Favourites and repeating lists | Demonstrated repeat usage |
-| PD-104 | Offline public cached reads | Need, stale labeling, no private cache tests |
-| PD-105 | Verification and merchant bulk update improvements | Measured data operations burden |
-| PD-106 | Shared cache/Redis/worker | Measured performance/job need and ADR |
-| PD-107 | Search and filter improvements | User feedback and query measurements |
+| `PD-101` | Peta & kedekatan kasar dengan fallback daftar | Data lokasi berizin & lisensi map tile jelas |
+| `PD-102` | Langganan notifikasi & pengiriman latar belakang | Opt-in, berhenti berlangganan, job idempoten persisten |
+| `PD-103` | Favorit & daftar belanja berulang | Terbukti ada pola penggunaan ulang pada pilot |
+| `PD-104` | Mode baca publik offline bertanda stale | Kebutuhan terbukti; tes menjamin nol cache data privat |
+| `PD-105` | Peningkatan verifikasi & pembaruan massal pedagang | Beban operasional pembaruan terukur di pilot |
+| `PD-106` | Shared cache / Redis / worker terpisah | Kebutuhan performa atau job latar terukur + ADR baru |
+| `PD-107` | Penyempurnaan pencarian & filter | Umpan balik pengguna dan profil kueri nyata |
 
-## 4. P2/P3 backlog
+---
 
-| ID | Priority | Item | Gate |
+## 4. P2 / P3 Backlog
+
+| ID | Priority | Item | Gerbang Masuk (Gate) |
 |---|---|---|---|
-| PD-201 | P2 | OCR from redacted evidence | Consented sample, review and extraction evaluation |
-| PD-202 | P2 | Anomaly detection beyond rules | Labeled actual data, false-positive analysis and human review |
-| PD-203 | P2 | Explainable advanced recommendation/trend | Evidence sufficiency, no unsupported prediction |
-| PD-301 | P3 | Multi-city expansion | Proven onboarding/data quality model |
-| PD-302 | P3 | Merchant/B2B aggregate analytics | Demand validation, privacy aggregation safeguards |
-| PD-303 | P3 | Authorized integration/public API | Access permission, rate/auth/versioning policy |
+| `PD-201` | P2 | Bantuan OCR dari bukti teredaksi | Sampel berizin, peninjauan manusia, dan evaluasi akurasi |
+| `PD-202` | P2 | Deteksi anomali di luar aturan deterministik | Data aktual berlabel, analisis *false-positive*, dan review manusia |
+| `PD-203` | P2 | Tren & rekomendasi lanjutan yang dapat dijelaskan | Kecukupan data historis; tanpa prediksi harga tanpa dasar |
+| `PD-301` | P3 | Ekspansi multi-kota | Model onboarding, moderasi, dan kualitas data lokal terbukti |
+| `PD-302` | P3 | Analitik agregat pedagang / B2B | Validasi permintaan dan pengaman privasi agregasi |
+| `PD-303` | P3 | Integrasi mitra / API publik berizin | Izin akses, kebijakan rate/auth/versioning |
 
-## 5. Suggested smallest first engineering milestone
+---
 
-After M0/M1/M2: build one seeded vertical slice: region → commodity variant → latest merchant observation → guest comparison of two options. Include stale and missing item test, source and time in UI, CI and staging health. This demonstrates the core product without overwhelming feature scope. Do not implement P1 while slice is broken.
+## 5. Story Template & Definitions
 
-## 6. Story template
+Setiap story baru wajib memuat: **ID, judul, persona, masalah, ID kebutuhan, in-scope/out-of-scope, dependensi, kriteria penerimaan, dampak keamanan/data, kasus uji, dampak migrasi, rentang estimasi, pemilik, status, dan tautan bukti/commit.**
 
-ID, title, persona, problem, requirement ID, in-scope/out-of-scope, dependencies, acceptance criteria, security/data impact, test cases, migration, estimate range, owner, status, evidence link/commit. Definition of Ready: dependency and criterion clear. Definition of Done: verified behavior, raw checks, docs, review, deploy if required. Blocked item reports explicit missing decision rather than claiming done.
+- **Definition of Ready:** dependensi dan kriteria penerimaan terdefinisi jelas.
+- **Definition of Done:** perilaku terverifikasi, bukti perintah mentah tercatat, dokumentasi diperbarui, review selesai, dan deployment dilakukan bila disyaratkan. Item yang terblokir wajib menyebutkan keputusan yang kurang secara eksplisit.

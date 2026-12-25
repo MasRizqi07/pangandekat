@@ -1,167 +1,155 @@
 # System Architecture | PanganDekat
 
-**Version:** 1.0.0 | **Status:** Proposed implementation baseline, architecture not deployed
+> **Navigasi:** [README](README.md) · [ADRs](ADRs.md) · [Database](Database.md) · [API](API.md) · [Data Engineering](Data_Engineering.md) · [Security](Security.md)
 
-## 1. Drivers and decisions
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local Modular Monolith Implemented (`apps/web` + `apps/api`) · Cloud Staging/Production Not Yet Deployed
 
-Priorities: verified local data quality, fast mobile reads, comparison correctness, low operational cost/complexity, safe role boundaries, incremental deployment, and measurable reliability. A modular monolith is sufficient for the planned pilot. Separate workers/persistence enhancements only when evidence demonstrates need.
+> [!NOTE]
+> Arsitektur inti berjalan secara lokal dan di GitHub Actions CI dengan Next.js 16.5, NestJS 12.7, Prisma 7.10, dan PostgreSQL 18 (sesi UTC + RLS). Infrastruktur cloud (Vercel, Railway, Supabase) belum diprovisioning.
 
-## 2. Twelve engineering layers
+---
 
-These layers are a project-specific engineering coverage model, not a claim of universal layered architecture.
+## 1. Architectural Drivers & Decisions
 
-| Layer | Responsibility | Technology / artifacts |
+Prioritas rekayasa utama: kualitas data lokal yang terverifikasi, kecepatan baca di perangkat seluler, ketepatan aritmetika perbandingan, biaya serta kompleksitas operasional yang rendah, batas peran keamanan yang ketat, deployment inkremental, dan keandalan terukur.
+
+**Modular monolith** dipilih secara sengaja untuk skala pilot (`ADR-001`). Worker terpisah, Redis, atau peningkatan persistensi hanya diperkenalkan setelah beban terukur membuktikan kebutuhannya.
+
+---
+
+## 2. Twelve Engineering Layers
+
+Model cakupan rekayasa khusus proyek untuk memastikan setiap dimensi teknis memiliki artefak dan gerbang verifikasi yang jelas:
+
+| # | Layer | Tanggung Jawab | Teknologi / Artefak Aktual |
+|---:|---|---|---|
+| 1 | **Product** | Masalah, kebutuhan, validasi pengguna & pedagang | [PRD](PRD.md), [Research](Research.md), [Pilot](Pilot.md) |
+| 2 | **Experience** | Hierarki informasi, responsivitas, aksesibilitas | [Design](Design.md), [Design System](Design_System.md) |
+| 3 | **Presentation** | PWA, UI responsif terang/gelap, cetak daftar | Next.js 16.5 App Router, React 19, TypeScript strict |
+| 4 | **API** | Kontrak `/api/v1`, validasi ketat, rate limit | NestJS 12.7 REST, Express 5, Zod 4, `helmet` |
+| 5 | **Domain / Application** | Aturan bisnis murni, transaksi atomik | `compare.ts` (`BigInt`), `public.ts`, `private.ts` |
+| 6 | **Identity / Security** | Verifikasi JWT JWKS, guard, kepemilikan & RLS | `jose` (`ES256`/`RS256`), Supabase Auth, PostgreSQL RLS |
+| 7 | **Persistence** | Integritas relasional, uang integer, riwayat, audit | PostgreSQL 18, Prisma 7 (`adapter-pg`), jam sesi UTC |
+| 8 | **Integration / Data** | Provenans sumber, normalisasi satuan, moderasi | `Data_Engineering.md`, validasi impor & penyaringan `SYNTHETIC` |
+| 9 | **Async / Performance** | Paginasi kursor, indeks parsial; worker/cache P1 | `windowArgs`, `latest_active_price`; Redis/BullMQ ditunda |
+| 10 | **Cloud / Infra** | Hosting terpisah lokal/staging/produksi, backup | Target: Vercel, Railway, Supabase (belum diprovisioning) |
+| 11 | **DevSecOps** | Validasi PR otomatis, migrasi, persetujuan rilis | GitHub Actions (`.github/workflows/ci.yml`), restore drill |
+| 12 | **Reliability** | Pengujian berlapis, uji skala, log teredaksi, runbook | Node Test, Playwright (Chromium & WebKit), `@axe-core`, `pilot.mjs` |
+
+---
+
+## 3. System Context
+
+```mermaid
+flowchart TB
+    USR["Konsumen · Pedagang · Moderator · Admin"] --> WEB["Next.js 16 Web & PWA\n(apps/web · :3410 lokal)"]
+    WEB -->|"/api/v1/* rewrite (lokal) / HTTPS (hosted)"| API["NestJS 12 REST API\nModular Monolith (apps/api · :3411 lokal)"]
+
+    API --> AUTH["Auth Verification\n(Local Demo / Supabase JWKS ES256 & RS256)"]
+    API --> DOM["Domain Logic\n(Pure BigInt Compare · Moderation · Scoping)"]
+    API --> DB[("PostgreSQL 18 + Prisma 7\n(UTC Session · RLS Enabled)")]
+    API -.->|"Dinonaktifkan di P0 (PD-026)"| OBJ[("Private Object Storage\n(Evidence Upload)")]
+
+    SRC["Pedagang · Laporan Komunitas · Survei Berizin\n(Referensi Resmi Berizin di Masa Depan)"] --> API
+```
+
+> [!IMPORTANT]
+> Frontend **dilarang keras** memotong otorisasi API dengan mengakses tabel aplikasi privat secara langsung melalui klien Supabase anonim. Migrasi `002_access` secara eksplisit mengaktifkan RLS dan mencabut hak `anon`/`authenticated` pada seluruh tabel aplikasi.
+
+---
+
+## 4. Runtime Topology & Module Boundaries
+
+- **Web (`apps/web`):** Next.js App Router dengan header keamanan (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`) dan proxy `/api/v1/:path*` ke `API_BASE_URL` (HTTPS wajib saat deployment hosted, fallback `http://127.0.0.1:3411` pada mode lokal). Klien API (`apps/web/src/lib/api.ts`) menerapkan pemulihan baca sementara (*transient proxy read retry*) dalam batas waktu sesi tanpa memutar ulang permintaan login.
+- **API (`apps/api`):** Modular monolith NestJS dengan prefix global `/api/v1`, `helmet()`, batas payload JSON `64kb`, rate limiter per rute, serialisasi `BigInt` ke string JSON, `Cache-Control: private, no-store`, korelasi `X-Request-ID`, serta verifikasi jam PostgreSQL UTC saat boot (`verifyClock()`).
+
+### Pemetaan Domain Logis ke Implementasi Aktual
+
+| Domain Logis | Kepemilikan Data | Lokasi Implementasi Saat Ini (`apps/api/src/`) |
 |---|---|---|
-| 1 Product | Problem, requirements, user/merchant validation | PRD, Research, Pilot, KPI |
-| 2 Experience | Information hierarchy, responsive/accessibility | Design, Design System, prototypes |
-| 3 Presentation | PWA, server/client UI | Next.js App Router, React, TS, Tailwind, shadcn/ui |
-| 4 API | Contract, authentication context, validation | NestJS REST, OpenAPI, DTO, versioning |
-| 5 Domain/Application | Business rules, use cases, transactional orchestration | NestJS modules and pure TS rules |
-| 6 Identity/Security | Token verification, authorization, threat controls | Supabase Auth; guards; ownership |
-| 7 Persistence | Integrity, exact money, history, relational mapping | PostgreSQL, Prisma, constraints |
-| 8 Integration/Data | Provenance, normalize, ingest, moderate | Source adapters, import validation |
-| 9 Async/Performance | Deferred/background processing, cache | DB job/outbox if justified; later Redis/BullMQ |
-| 10 Cloud/Infra | Hosting, network, storage, backups | Vercel, Railway, Supabase, Docker |
-| 11 DevSecOps | Automated validation/integration/deploy | GitHub Actions, migrations, approvals |
-| 12 Reliability | Verification, monitoring, incident and data metrics | Vitest/Jest, Supertest, Playwright, Sentry, measured telemetry |
+| **Identity / Auth** | Profil, peran (`USER`/`MODERATOR`/`ADMIN`), verifikasi JWT | `modules/auth/session.ts`, `modules/auth/verify.ts`, `db.ts` |
+| **Geography & Catalog** | Wilayah (`Area`), komoditas/varian (`Product`) | `public.ts`, `private.ts` (rute admin) |
+| **Merchant & Membership** | Toko (`Shop`), keanggotaan aktif (`Member`) | `public.ts`, `private.ts` |
+| **Price & History** | Observasi *append-only* (`Price`), filter `SYNTHETIC`, penarikan | `public.ts` (`latest` lateral SQL), `private.ts` |
+| **Shopping & Comparison** | Daftar tersimpan (`Basket`), mesin perbandingan murni (`BigInt`) | `modules/shopping/compare.ts`, `public.ts`, `private.ts` |
+| **Reporting & Moderation** | Laporan `PENDING` (`Report`), publikasi atomik, audit (`Audit`) | `private.ts` |
+| **Operations & Health** | `/health/live`, `/health/ready`, log terstruktur, permintaan privasi | `main.ts`, `public.ts`, `private.ts` |
+| **Notifications (P1)** | Langganan & pengiriman latar belakang | Dicadangkan (`apps/api/src/modules/notifications/`, `apps/worker/`) |
 
-## 3. System context
+---
 
-    Consumers / Merchants / Moderators
-                    |
-                    v
-             Next.js Web/PWA
-                    |
-            REST via HTTPS
-                    |
-             NestJS API (modular monolith)
-       /          |         |             \
-    Auth      Domain     PostgreSQL     Private object storage
-    issuer     modules       |
-                         published observations
-                              ^
-                   controlled data ingestion
-                   (field / merchant / reports /
-                    authorized reference source)
+## 5. Key Interaction Sequences
 
-P1 worker receives idempotent jobs for notifications/imports only when needed. Do not let frontend bypass API authorization by querying private application tables using an anonymous Supabase client. Public anonymous key may be used for supported Auth integration, not privileged data access.
+### A. Basket Comparison (`POST /api/v1/comparisons`)
 
-## 4. Runtime topology and boundaries
+```mermaid
+sequenceDiagram
+    actor User as Tamu / Pengguna
+    participant Web as Next.js Web
+    participant API as NestJS PublicApi
+    participant DB as PostgreSQL (UTC)
+    participant Engine as compare.ts (BigInt)
 
-The web uses SSR for initial public discovery where meaningful and interactive client components for filters/basket. Server state is fetched through typed API client, with TanStack Query when invalidation/revalidation warrants it. Zustand only for explicit client UI/basket state; do not duplicate all server state.
+    User->>Web: Pilih wilayah, jumlah item (g/ml), anggaran & ongkos
+    Web->>API: POST /api/v1/comparisons (1–30 item)
+    API->>API: Validasi Zod strictObject & cek rate limit
+    API->>DB: Ambil toko aktif wilayah (maks 100) + observasi terbaru via LATERAL
+    DB-->>API: Baris harga terbaru non-withdrawn (filter SYNTHETIC di non-demo)
+    API->>Engine: compare(input, shops, prices, now)
+    Engine->>Engine: Cek batas 48 jam inklusif · hitung BigInt half-up · pisahkan Lengkap vs Parsial
+    Engine-->>API: completeOptions (terurut deterministik) + partialOptions + limitations
+    API-->>Web: 200 OK + requestId
+    Web-->>User: Tampilkan perbandingan, sisa anggaran & status data hilang/lama
+```
 
-Use Next server route proxy or strict direct API HTTPS origin allowlist after integration review; baseline direct HTTPS with tightly restricted CORS and bearer token. API validates token on server. Keep API and UI deployable independently with backwards-compatible versioning.
+### B. Atomic Report Approval (`POST /api/v1/admin/reports/:id/approve`)
 
-NestJS modules:
+```mermaid
+sequenceDiagram
+    actor Mod as Moderator / Admin
+    participant API as NestJS PrivateApi + Guard
+    participant DB as PostgreSQL Transaction
 
-| Module | Owns | Public application responsibilities |
-|---|---|---|
-| Identity/Users | profile, auth provider mapping, permissions | authenticated principal, roles |
-| Geography | regions, markets | supported area queries |
-| Catalog | commodities, variants, unit rules | public catalog, administrative changes |
-| Merchant | merchants, memberships | scoped operator management |
-| Price | observations, sources, query projection | publish approved events, current/history reads |
-| Reporting | reports, evidence references | create pending reports, report status |
-| Moderation | moderation decisions, audit events | atomic approve/reject/withdraw |
-| Shopping | lists/items/budgets, comparison | basket save, pure comparison service |
-| Notifications | subscriptions, delivery state (P1) | opt-in alert, deferred dispatch |
-| Operations | health, audit access, metrics | protected health/diagnostics |
+    Mod->>API: POST /api/v1/admin/reports/:id/approve { reason }
+    API->>API: Verifikasi JWT/sesi & peran MODERATOR/ADMIN
+    API->>DB: BEGIN TRANSACTION
+    API->>DB: Baca Report (tolak 403 jika userId == actor)
+    API->>DB: UPDATE Report SET status='APPROVED' WHERE id=:id AND status='PENDING' AND merchant active
+    alt affected rows == 0
+        DB-->>API: Rollback -> 409 Conflict
+        API-->>Mod: 409 "Data sudah berubah atau terdaftar."
+    else affected rows == 1
+        API->>DB: INSERT Price (sourceKind='COMMUNITY', reportId=:id unik)
+        API->>DB: INSERT Audit (actor, 'APPROVED', id, reason)
+        DB-->>API: COMMIT
+        API-->>Mod: 200 OK { id, status: "APPROVED" }
+    end
+```
 
-Module imports depend on public use-case interfaces, not arbitrary cross-module ORM calls. Shared infrastructure may contain DB client and logging, not domain rules. For a small project avoid excessive repository abstractions when Prisma already suffices, but keep rules testable separately.
+---
 
-## 5. Monorepo
+## 6. Data Read Model, Caching & Performance
 
-    pangandekat/
-      apps/
-        web/
-        api/
-        worker/                 # P1 if required
-      packages/
-        ui/
-        types/
-        validation/
-        api-client/
-        eslint-config/
-        tsconfig/
-      docs/
-      infrastructure/docker/
-      tests/e2e/
-      .github/workflows/
-      pnpm-workspace.yaml
-      turbo.json
+- **Append-only observations:** kueri harga terkini menggunakan `CROSS JOIN LATERAL` terurut deterministik (`observedAt DESC, createdAt DESC, id DESC`) dengan indeks parsial `latest_active_price WHERE withdrawn IS NULL`.
+- **Bounded pagination:** endpoint koleksi memakai paginasi berbasis kursor (`limit` default 20, maksimum 100, mengambil `limit + 2` untuk deteksi halaman berikutnya dan validasi anchor).
+- **Caching policy:** saat ini seluruh respons API menggunakan `Cache-Control: private, no-store` untuk mencegah kebocoran data privat/demo. HTTP cache pendek (mis. 60 detik) untuk endpoint baca publik hanya boleh diaktifkan secara selektif pada lingkungan staging/produksi setelah audit header cache selesai.
+- **Scaling gate:** uji skala sintetis lokal (`pnpm test:pilot`, 13.408 observasi, 20 klien serentak) menghasilkan p95 `86 ms` untuk `/prices` dan `177 ms` untuk `/comparisons` (target <700 ms). Optimasi indeks dan query plan selalu didahulukan sebelum Redis, worker terpisah, atau read replica.
 
-Module layout: domain (types/invariants), application (use cases/ports when justified), infrastructure (Prisma/mappers/adapters), presentation (controllers/DTO). Prefer straightforward implementation, not mandatory four folders for trivial queries.
+---
 
-## 6. Key sequences
+## 7. Failure Semantics
 
-### Public price lookup
-
-1. Web resolves explicit supported region and variant filter.
-2. API validates query and caps pagination.
-3. Price service selects eligible latest observations by merchant and exact variant and includes source/time/freshness.
-4. Returns documented response; stale/history represented separately, no stock assertion.
-5. UI shows accessible card, data basis and missing state.
-
-### Basket comparison
-
-1. Client sends validated item variant IDs, base amounts and optional transport estimates per merchant.
-2. Application resolves supported region, validated variants and latest usable observations strictly by match.
-3. Pure comparison engine uses exact decimal/integer arithmetic and rounding policy in Data_Engineering.
-4. Group complete options from partial; calculate goods total only complete, total incl. travel only when supplied and comparable; sort by declared basis.
-5. Return item breakdown, gaps, observation references, computedAt and scope. Not a reservation or quote.
-
-### Report approval
-
-1. Verified authenticated principal submits validated price report with optional private evidence.
-2. Persist pending record with idempotency key scoped to user; audit.
-3. Moderator with role opens report; checks source/variant/time.
-4. Atomic transaction locks or conditionally transitions pending record, creates observation, decision audit event and (optional) outbox event.
-5. Concurrent approval returns conflict; transaction rollback leaves no public partial record.
-
-### Merchant update
-
-API verifies active membership for URL merchant. Validate variant, unit, price, observed timestamp, source attribution. Append observation and audit in transaction. If observation violates data quality policy, hold as report pending review; never overwrite original price.
-
-## 7. Data, read model and performance
-
-Price observations are append-only; select latest eligible event by deterministic observed_at, created_at, ID. Source type is independent from verification status. Archive/withdraw invalid event via status and reason; history access policy in API. Use compound indexes and query plan evidence. Paginate stable sort. Baseline DB is single managed PostgreSQL service; no cross-region replica in MVP.
-
-Use HTTP cache only for public responses with explicit short TTL (e.g. 60 seconds candidate) and freshness metadata. No auth/private data cache. Add stale-while-revalidate only after verifying provider and correctness. Avoid N+1 query in comparisons by fetching all candidates in bounded batch query. Cap items (baseline 30) and result merchant candidates (baseline 50 configurable). Measure before Redis.
-
-## 8. Identity and authorization boundaries
-
-Use provider-issued short-lived access token, verify cryptographic signature through supported issuer keys and issuer/audience/exp claims; protect against stale keys and invalid tokens. Map provider subject to internal ID; never trust client role or account ID. Global or explicitly applied protected-route guards with deny-by-default; public routes explicitly listed. Merchant membership is checked per resource. Admin and moderator distinct permissions. Client never receives privileged service-role secret; application DB role least privilege; if data API exists, deny direct application-table access and test policies.
-
-## 9. Integration and async
-
-Field import supports reviewed CSV/seed only and maintains source/time/variant. Official sources behind adapters disabled until access approved. Validate schema, idempotency, normalized units, future timestamp rejection, duplicates and anomalies. P0 synchronous critical writes, avoid arbitrary cron unless necessary. Later background queue with retry/backoff, deduplication, dead-letter review, lease, and idempotent handlers. Outbox or durable job state required if delivery follows database commit and loss is unacceptable.
-
-## 10. Failure semantics
-
-| Failure | Expected behavior |
+| Kondisi Kegagalan | Perilaku yang Diharapkan |
 |---|---|
-| No data or stale data | Return explicit status; latest reference/history if allowed, do not fabricate |
-| DB unavailable | Return sanitized 503/appropriate error, request ID; no bogus cache claim |
-| Auth unavailable | Public read continues when dependencies permit; protected operations fail closed |
-| Invalid report/evidence | 422/400; preserve no partial public observation |
-| Concurrent correction/approval | 409; refresh and retry only safe idempotent request |
-| Official source down | Keep last trusted data labeled; do not silently substitute |
-| Queue unavailable (P1) | Preserve committed durable job, retry, alert; core read unaffected if possible |
+| **Data kosong atau stale (>48 jam)** | Kembalikan status eksplisit (`MISSING` / `STALE`); tampilkan riwayat bila ada, jangan pernah mengarang harga |
+| **Database tidak tersedia** | Kembalikan `503` teredaksi beserta `requestId`; `/health/ready` gagal bersih |
+| **Layanan Auth tidak tersedia** | Rute baca publik tetap berjalan bila DB sehat; seluruh rute terproteksi *fail closed* (`401`) |
+| **Laporan tidak valid** | Kembalikan `400`/`422`; tidak ada observasi publik parsial yang tercipta |
+| **Moderasi serentak / duplikat** | Kembalikan `409`; transaksi rollback bersih tanpa publikasi ganda |
+| **Proxy baca gagal sementara** | Klien web melakukan satu kali retry baca aman dalam batas waktu sesi tanpa memutar ulang login |
 
-## 11. NFRs, capacity and scaling gates
+---
 
-Pilot planning assumptions: 30–50 users, 5–10 merchants, 10–15 variants, ~20 concurrent load-test sessions, observation volume measured. API p95 <700ms on representative seeded dataset, mobile CWV targets per PRD, 99.5% availability SLO, RPO <=24h and RTO <=4h targets subject to provider capability and restore test.
+## 8. Portability & Open Architectural Risks
 
-If measured query latency exceeds target, inspect indexes and plans before cache. If job workload blocks requests, deploy separate worker. If DB load remains bottleneck after optimization, consider connection pool, read replica or partitioning based on actual provider capability and workload. Introduce microservices only upon sustained independent scale, team ownership or deployment need. No fictitious capacity benchmark.
-
-## 12. Observability
-
-Generate request ID, structured logs with severity/module/outcome and latency; redact token, PII, exact location and evidence. Track API latency,error rate, availability, DB connections, moderation backlog, freshness, complete-basket coverage, rejected reports. Alert thresholds defined in DevOps with baseline adjustment. Error tracker redaction. Use distributed tracing only as complexity warrants; no production metric claim yet.
-
-## 13. Portability and migration
-
-Dockerized local API, deterministic dependency lockfile, migrations tracked in repo, standard PostgreSQL schema with PostGIS only later. Keep environment config typed and secrets separate. Provider-specific auth/storage adapters isolate external coupling enough for migration but do not promise trivial portability. Rollback app via previous deployment; database expand/contract with restore drill and owner approval.
-
-## 14. Validation and open risks
-
-Review ADRs, data contracts and auth threat tests first. Confirm provider connectivity, pool settings, verified token audience/issuer, storage policies, backup capability, CORS, cost cap and region latency during setup. Architecture remains a plan. No live infrastructure, benchmark, integration or production certification is claimed.
+Seluruh migrasi SQL tersimpan di `apps/api/prisma/migrations/` dan konfigurasi divalidasi fail-closed saat startup. Sebelum deployment staging, masih perlu diverifikasi: kompatibilitas connection pooler Supabase dengan opsi startup `-c timezone=UTC`, pengujian live OTP/JWKS Supabase, konfigurasi CORS & reverse proxy, batas biaya bulanan, dan latensi wilayah server nyata.

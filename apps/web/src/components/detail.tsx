@@ -101,7 +101,9 @@ function PriceRow({
         <strong>
           {rp(p.priceIdr)} / {pack(p)}
         </strong>
-        <small>{isFresh(p) ? "Dalam 48 jam" : "Harga lama"}</small>
+        <small>
+          {isFresh(p) ? "Dalam " + p.freshnessHours + " jam" : "Harga lama"}
+        </small>
       </div>
     </div>
   );

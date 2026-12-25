@@ -154,7 +154,7 @@ test("keyboard controls and service retry", async ({ page }) => {
   await page.route(
     "**/api/v1/prices?*",
     (r) => r.fulfill({ status: 503, json: {} }),
-    { times: 1 },
+    { times: 2 },
   );
   await page.reload();
   await page.getByText("Coba lagi", { exact: true }).click();

@@ -1,138 +1,166 @@
 # Product UX/UI Design Specification | PanganDekat
 
-**Version:** 1.0.0 | **Status:** Design direction, usability validation pending
+> **Navigasi:** [README](README.md) · [Design System](Design_System.md) · [PRD](PRD.md) · [API](API.md) · [Testing](Testing.md)
 
-## 1. Design mission
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local Web UI Implemented (`apps/web`) · Moderated Usability Validation Pending
 
-Build a practical, calm and trustworthy web experience for everyday shopping decisions. The interface should present real evidence and actionable choices without requiring technical literacy, permanent login, or excessive attention. It is not a trading terminal, marketplace checkout or government-branded imitation.
+> [!NOTE]
+> Antarmuka papan harga Surabaya, perencana daftar & anggaran, cetak daftar, tema terang/gelap, dan portal peran telah diimplementasikan di `apps/web/src/components/` (`market.tsx`, `detail.tsx`, `planner.tsx`, `account.tsx`, `guide.tsx`) serta diuji dengan Playwright + `@axe-core/playwright` pada Chromium dan WebKit. Pengujian kegunaan terpandu bersama 8 sampai 10 pengguna nyata (`PD-004`) tetap terbuka.
 
-## 2. Interaction principles
+---
 
-- One primary action per screen; evidence and status beside each price.
-- Mobile-first. At 360px, no page-level horizontal scroll. Data comparisons use cards and progressive disclosure on phone, aligned rows on wider screens.
-- Public price discovery before account prompts. Saving, merchant actions and reporting trigger sign-in only when necessary.
-- Plain Indonesian labels, Indonesian currency/date formatting and local timezone. Technical errors become actionable messages without leaking internal detail.
-- No misleading cheap badges. Rank only eligible complete baskets, disclose basis and omitted cost.
-- Map is supplementary; list-based browsing works even on low bandwidth and without location permission.
-- Never imply inventory, official endorsement, or actual savings. Show estimated nature and source near relevant action.
+## 1. Design Mission
 
-## 3. Information architecture
+Membangun pengalaman web yang praktis, tenang, dan dapat dipercaya untuk keputusan belanja bahan pokok harian. Antarmuka harus menampilkan bukti nyata dan pilihan yang langsung dapat ditindaklanjuti tanpa mensyaratkan literasi teknis tinggi, login permanen, atau distraksi visual. PanganDekat bukan terminal perdagangan, bukan checkout marketplace, dan bukan tiruan portal pemerintah.
 
-Public routes: Beranda (/), Eksplorasi Harga (/harga), Detail Barang (/harga/[variant]), Daftar Belanja (/belanja), Perbandingan (/bandingkan), Pedagang (/pedagang/[merchant]), Tentang Data (/tentang-data), Privasi (/privasi), Bantuan (/bantuan).
+---
 
-Account routes: /masuk, /akun, /akun/daftar-belanja, /akun/laporan. Merchant routes: /merchant, /merchant/harga, /merchant/riwayat. Moderator/admin routes: /admin, /admin/laporan, /admin/katalog, /admin/pedagang.
+## 2. Interaction Principles
 
-Navigation uses four consumer tabs on mobile: Beranda, Harga, Belanja, Akun. Desktop header: brand, Harga, Belanja, selected area, account. merchant/admin have separate authenticated shell; do not expose admin controls to consumers. Route guards are UX only; API enforces permissions.
+- **Satu aksi utama per layar:** bukti sumber, waktu, dan status kesegaran selalu diletakkan di sebelah setiap harga.
+- **Mobile-first tanpa gulir horizontal:** pada lebar 360px (dan uji reflow 320px), perbandingan disajikan dengan kartu terstruktur dan *progressive disclosure*; pada layar lebar memakai baris/kolom sejajar.
+- **Penjelajahan publik sebelum permintaan akun:** simpan daftar ke akun, pelaporan, dan portal peran memicu alur masuk hanya ketika benar-benar diperlukan.
+- **Bahasa Indonesia yang lugas:** format mata uang (`Rp15.000`), satuan (`g`, `kg`, `ml`, `l`), dan zona waktu `Asia/Jakarta` (WIB). Galat teknis diterjemahkan menjadi pesan yang dapat ditindaklanjuti tanpa membocorkan detail internal.
+- **Tanpa lencana "termurah" yang menyesatkan:** hanya opsi keranjang lengkap dan segar yang diperingkat; dasar perbandingan serta ketiadaan ongkos perjalanan selalu dijelaskan.
+- **Peta bersifat opsional (P1):** penjelajahan berbasis daftar tetap berjalan lancar pada jaringan lambat dan tanpa izin lokasi.
+- **Kejujuran terhadap keterbatasan:** jangan pernah mengesankan stok tersedia, pengesahan resmi toko, atau jaminan penghematan.
 
-## 4. User flows
+---
 
-### F1. Find a price
+## 3. Information Architecture
 
-Home → choose city/area or continue with explicitly selected pilot area → search commodity → choose unambiguous variant → results with merchants/reference type, price/unit, time, freshness → detail history → add to list.
+| Kelompok | Rute | Peran / Akses |
+|---|---|---|
+| **Publik** | `/`, `/harga`, `/harga/[variant]`, `/belanja`, `/bandingkan`, `/pedagang/[merchant]`, `/tentang-data`, `/privasi`, `/bantuan` | Semua pengunjung (tanpa login) |
+| **Akun** | `/masuk`, `/akun`, `/akun/daftar-belanja`, `/akun/laporan` | Pengguna terautentikasi |
+| **Pedagang** | `/merchant`, `/merchant/harga`, `/merchant/riwayat` | Anggota toko aktif (ruang lingkup dicek server) |
+| **Moderasi & Admin** | `/admin`, `/admin/laporan`, `/admin/katalog`, `/admin/pedagang` | Moderator / Admin (ruang lingkup dicek server) |
 
-Alternate paths: unsupported region → coverage notice and region switch; no current result → historical data if available; offline → cached public data only in P1 with last sync; permission denied → manual selection.
+> [!TIP]
+> Pada implementasi Next.js saat ini, seluruh rute aplikasi ditangani melalui catch-all App Router (`apps/web/src/app/[[...path]]/page.tsx` dan `client.tsx`) dengan guard navigasi sisi UI untuk pengalaman pengguna, sementara seluruh hak akses tetap ditegakkan secara mutlak oleh NestJS API.
 
-### F2. Compare basket
+Navigasi konsumen seluler menggunakan 4 tab utama (**Beranda**, **Harga**, **Belanja**, **Akun**). Header desktop memuat merek, **Harga**, **Belanja**, pemilih wilayah, pengalih tema terang/gelap, dan akun. Portal pedagang dan admin menggunakan workspace terpisah sehingga kontrol administratif tidak mengganggu konsumen.
 
-List → add exact variant and quantity → validate positive quantity → optional budget and transport cost → compare within selected area → results grouped into complete and incomplete → inspect item breakdown → adjust list. If no complete result, explain which item(s) prevent comparison and allow removing/replacing item explicitly. Never silently substitute.
+---
 
-### F3. Save or contribute
+## 4. User Flows
 
-Guest taps save/report → clear sign-in purpose → authentication → return to intended action after safe redirect validation → save list or fill report → submit → status pending → review outcome. On failed submission preserve draft locally only when non-sensitive and explicit, not private evidence.
+```mermaid
+flowchart TD
+    F1["F1: Cari Harga\nPilih Wilayah -> Filter Varian -> Lihat Sumber/Waktu/Riwayat"] --> F2["F2: Bandingkan Keranjang\nAtur Jumlah (g/ml) & Anggaran -> Opsi Lengkap vs Parsial"]
+    F2 --> F2B["Cetak Daftar Belanja (Tanpa Login)"]
+    F2 --> F3["F3: Simpan atau Lapor\nMasuk Akun -> Simpan Daftar / Kirim Laporan PENDING"]
+    F3 --> F5["F5: Moderasi\nAntrean PENDING -> Approve / Reject + Alasan -> Publikasi Atomik"]
+    M0["F4: Portal Pedagang\nMasuk -> Pilih Toko Aktif -> Input Harga -> Observasi Append-Only"] --> F1
+```
 
-### F4. Merchant
+### Rincian Alur Kritis
 
-Login → scope to assigned merchant → select commodity variant → enter package quantity, unit, IDR and observed time → preview normalized interpretation → confirm → server validation → published/rejected status and audit history. For correction, new update or authorized withdrawal reason; no edit of historical price.
+- **F1. Find a price:** Pilih wilayah secara manual -> cari/filter komoditas -> pilih varian persis -> lihat daftar harga dengan sumber, waktu, dan status segar/lama -> buka detail riwayat 30 hari -> tambahkan ke daftar. Wilayah tanpa cakupan menampilkan pemberitahuan eksplisit.
+- **F2. Compare basket:** Tambah varian dan kuantitas (>0) -> atur anggaran dan ongkos perjalanan opsional per toko -> sistem memisahkan grup **Lengkap** dan **Parsial** -> pengguna memeriksa rincian item dan mengubah basis peringkat (harga barang saja vs total termasuk ongkos). Tidak ada substitusi item diam-diam.
+- **F3. Save or contribute:** Tamu menekan simpan/lapor -> penjelasan tujuan masuk -> autentikasi -> kembali ke aksi tujuan -> simpan daftar atau kirim laporan harga dengan idempotensi formulir.
+- **F4. Merchant:** Masuk -> cakupan otomatis pada toko berkeanggotaan aktif di wilayah terpilih -> pilih varian, paket, satuan, IDR, dan waktu observasi -> simpan sebagai observasi baru *append-only* + audit.
+- **F5. Moderation:** Buka antrean `PENDING` -> tinjau detail laporan dan riwayat -> setujui atau tolak dengan alasan wajib -> transaksi atomik. Pembuat laporan tidak dapat menyetujui laporannya sendiri; keputusan bersamaan mengembalikan konflik agar moderator memuat ulang status terbaru.
 
-### F5. Moderation
+---
 
-Pending queue → filter by region, source, duplicate/anomaly flag → inspect structured observation and private evidence if present → approve/reject with reason → confirmation → API atomic publish or status change → audit history. Concurrent decision shows refresh conflict instead of applying twice.
+## 5. Screen Specification
 
-## 5. Screen specification
-
-| Screen | User goal | Required content | Primary action |
+| Layar | Tujuan Pengguna | Konten Wajib | Aksi Utama |
 |---|---|---|---|
-| Home | Start exploration | Area selector, search, sample current commodities with source/time; coverage notice | Cari harga |
-| Explorer | Find comparable item | Search, catalog/quality/unit filter, location, freshness/source, results | Lihat detail / add |
-| Commodity detail | Understand evidence | Exact variant, merchant observations, latest and history, source legend, missing-data state | Tambah ke belanja |
-| Merchant profile | Inspect outlet | Consenting public merchant name, public area, latest observations, update time, verification status | Lihat harga |
-| Shopping planner | Build basket | Items, editable quantity/unit, optional budget, estimate status, remove | Bandingkan |
-| Comparison | Choose feasible option | Complete/partial groups, total basis, source/freshness, per-item breakdown, transport label | Lihat rincian / edit list |
-| Account | Personal lists and reports | Profile basics, saved lists, report statuses, privacy actions | Manage item |
-| Report | Submit observed price | Merchant, variant, package size/unit, IDR, observed time, optional permitted evidence | Kirim laporan |
-| Merchant overview | Maintain prices | Assigned merchant, actionable stale items, latest updates, history | Update harga |
-| Moderation | Review quality | Status filters, data/evidence, decision reason, audit status | Approve / reject |
-| About data | Understand limitations | Source type, normalization, freshness and accuracy rules, corrections | Report a concern |
+| **Home / Papan Harga** | Mulai eksplorasi | Pemilih wilayah, pengalih tema, pencarian, filter satuan/kebaruan, kartu komoditas dengan sumber & waktu, catatan simulasi/cakupan | Cari / tambah ke daftar |
+| **Commodity Detail** | Memahami bukti harga | Varian persis, perbandingan per toko, riwayat 30 hari, filter toko, input jumlah gram/ml khusus, status data hilang | Tambah ke belanja |
+| **Merchant Profile** | Menilai satu gerai | Nama pedagang publik berizin, wilayah, daftar harga terbaru, waktu pembaruan | Lihat harga |
+| **Shopping Planner** | Menyusun keranjang | Daftar item, ubah gram/ml, batas anggaran opsional, estimasi otomatis, cetak daftar, hapus/kosongkan | Bandingkan / Cetak |
+| **Comparison** | Memilih tempat belanja | Grup lengkap vs parsial, dasar perhitungan, sumber/kesegaran, rincian per item, kolom ongkos perjalanan per toko | Lihat rincian / ubah daftar |
+| **Account** | Mengelola aset pribadi | Daftar belanja tersimpan (simpan/ubah/pulihkan/arsipkan), status laporan pribadi, permintaan privasi | Kelola daftar / lapor |
+| **Merchant Workspace** | Memperbarui harga toko | Cakupan toko sesuai wilayah aktif, formulir observasi baru, riwayat pembaruan toko sendiri | Perbarui harga |
+| **Moderation & Admin** | Menjaga kualitas data | Antrean laporan, alasan keputusan, penarikan harga (*withdraw*), katalog/wilayah/toko/keanggotaan, audit log | Setujui / Tolak / Tarik |
+| **About Data / Privacy / Help** | Memahami aturan & batas | Penjelasan sumber, normalisasi, jendela 48 jam, keterbatasan estimasi, hak privasi | Laporkan kendala |
 
-## 6. Representative responsive layouts
+---
 
-### Mobile home
+## 6. Representative Responsive Layouts
 
-    [PanganDekat] [Area: Surabaya ▾]
-    Cari kebutuhan pokok
-    [ Cari beras, telur, minyak ... ]
-    Harga terbaru
-    [Item · variant · Rp/unit · updated]
-    [Item · variant · Rp/unit · updated]
-    [Beranda] [Harga] [Belanja] [Akun]
+### Mobile Home & Comparison
 
-### Mobile comparison
+```text
+[PanganDekat] [Surabaya v] [Tema]
+Cari kebutuhan pokok...
+[Filter: Semua | Segar | Urutkan]
+---------------------------------
+Beras Medium · 1 kg
+Rp14.500 · Pasar Pucang · Segar
+[+ 1 kg ke daftar]  [Riwayat]
+---------------------------------
+[Beranda] [Harga] [Belanja] [Akun]
+```
 
-    Daftar belanja (3 item) [Ubah]
-    Batas anggaran: Rp ...
-    Lengkap · 2 pilihan
-    [Merchant A | Rp ... | 3/3 | data time]
-    [Lihat rincian]
-    Tidak lengkap · 1 pilihan
-    [Merchant C | 2/3 | item missing]
+```text
+Daftar belanja (2 item) · Anggaran: Rp100.000
+Basis: Total barang (atau + ongkos)
 
-### Desktop comparison
+LENGKAP · 2 pilihan
+[Pasar Pucang | Rp56.500 | 2/2 | Sisa Rp43.500]
+  └ Rincian item, sumber, waktu observasi
 
-    Navigation + area
-    [Basket summary + budget]
-    [Complete options aligned in columns]
-    Merchant | Coverage | Goods | Travel | Total | Freshness
-    [Expandable item breakdown and source]
-    [Partial options with missing items]
+TIDAK LENGKAP · 1 pilihan (tidak diperingkat)
+[Toko Makmur | 1/2 | 1 item tidak tersedia/lama]
+```
 
-Merchant/admin desktop use a table with filters and explicit confirmation. Mobile transforms rows into grouped labeled cards and does not force horizontal scroll for essential actions.
+### Desktop Comparison
 
-## 7. Component and state contract
+```text
+[Header: PanganDekat | Harga | Belanja | Wilayah | Tema | Akun]
+[Ringkasan Keranjang + Input Anggaran + Tombol Cetak Daftar]
++--------------+-----------+-----------+---------+---------+-----------+
+| Pedagang     | Cakupan   | Barang    | Ongkos  | Total   | Status    |
++--------------+-----------+-----------+---------+---------+-----------+
+| Pasar Pucang | 2/2       | Rp56.500  | Rp0     | Rp56.500| Lengkap   |
++--------------+-----------+-----------+---------+---------+-----------+
+[Bagian Terpisah: Opsi Tidak Lengkap + Penjelasan Item Hilang/Lama]
+```
 
-- Search: debounced, accessible label, recent manual area only, keyboard navigation; minimum query policy and pagination. Empty/query error differs from loading.
-- PriceCard: commodity variant, unit, formatted amount, observation time, source, status, merchant. Stale badge is not decoration; it conveys exclusion.
-- PriceHistory: chronological chart plus accessible textual/table view; gaps show absence rather than extrapolation.
-- BasketItem: variant, price source not yet selected, quantity step/input and unit; error near field, removal can be reversed locally.
-- ComparisonCard: coverage numerator/denominator, current goods estimate, transport known/unknown, total if both known, detailed price rows. Missing/stale chips accompanied by text.
-- BudgetSummary: amount, estimate comparison basis, remaining or exceeded; never green/red alone.
-- StatusBadge: pending/approved/rejected/withdrawn/fresh/stale; use text and optionally icon.
-- ReportForm: constrained fields, examples, preview of unit and price before submission, privacy reminder where evidence is attached.
-- Dialog: keyboard focus management, return focus, close button; destructive/approval actions have explicit labels.
-- Toast: supplementary only, persistent field error/status for critical action.
-- Skeleton: layout-reserving and brief; accessible loading announcement, no false values.
+---
 
-## 8. Copy and error states
+## 7. Component & State Contract
 
-| Scenario | Indonesian copy |
+- **Search & Filter:** pencarian dengan label aksesibel, kontrol keyboard, dan pemisahan tegas antara *loading*, *empty*, dan *error*.
+- **PriceCard:** menampilkan varian, paket/satuan, harga terformat, waktu observasi, sumber, status kesegaran, dan nama toko. Badge `STALE` selalu menyampaikan makna pengecualian dari peringkat terkini.
+- **PriceHistory:** daftar/tampilan kronologis yang dapat dibaca pembaca layar dan keyboard; celah hari tidak diinterpolasi.
+- **BasketItem & Planner:** input jumlah tervalidasi (`>0`), kalkulasi ulang estimasi setelah jeda input, dukungan cetak daftar (*print stylesheet*), serta fungsi kosongan eksplisit.
+- **ComparisonCard:** pembilang/penyebut cakupan, estimasi barang (`null` bila parsial), ongkos perjalanan (`null` bila kosong vs `0`), total bila lengkap dan ongkos diketahui, serta rincian per baris.
+- **StatusBadge:** `PENDING`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `FRESH`, `STALE` selalu menggunakan teks eksplisit, tidak mengandalkan warna saja.
+- **Error & Retry States:** galat jaringan menyediakan aksi muat ulang (*retry*), dan peramban yang memblokir penyimpanan lokal tetap bisa membaca katalog publik.
+
+---
+
+## 8. Copy and Error States (Indonesian UI)
+
+| Skenario | Salinan Standar UI |
 |---|---|
-| No active coverage | "Belum ada data terkini untuk wilayah ini. Pilih wilayah lain atau kembali nanti." |
-| Stale observation | "Terakhir diperbarui [waktu]. Harga ini tidak digunakan dalam rekomendasi terkini." |
-| Partial basket | "[x] dari [y] barang memiliki harga terkini. Total belanja lengkap belum dapat dihitung." |
-| Travel unknown | "Biaya perjalanan belum dimasukkan." |
-| Unverified report | "Laporan dikirim. Harga belum dipublikasikan hingga diperiksa." |
-| Permission denied | "Pilih wilayah secara manual untuk melanjutkan." |
-| Validation | "Masukkan jumlah lebih dari nol dengan satuan yang sesuai." |
-| Concurrent moderation | "Laporan ini telah diproses. Muat ulang status terbaru." |
-| Server error | "Data belum berhasil dimuat. Coba lagi." |
+| **Tidak ada cakupan aktif** | "Belum ada data terkini untuk wilayah ini. Pilih wilayah lain atau kembali nanti." |
+| **Observasi kedaluwarsa** | "Terakhir diperbarui [waktu]. Harga ini tidak digunakan dalam rekomendasi terkini." |
+| **Keranjang parsial** | "[x] dari [y] barang memiliki harga terkini. Total belanja lengkap belum dapat dihitung." |
+| **Ongkos tidak diisi** | "Biaya perjalanan belum dimasukkan." |
+| **Laporan terkirim** | "Laporan dikirim. Harga belum dipublikasikan hingga diperiksa." |
+| **Izin lokasi ditolak** | "Pilih wilayah secara manual untuk melanjutkan." |
+| **Validasi jumlah** | "Masukkan jumlah lebih dari nol dengan satuan yang sesuai." |
+| **Konflik moderasi** | "Laporan ini telah diproses. Muat ulang status terbaru." |
+| **Galat server** | "Data belum berhasil dimuat. Coba lagi." |
 
-Avoid absolute terms "termurah", "pasti tersedia", "harga resmi toko" unless scope and evidence precisely justify it. Prefer "Estimasi terendah di antara pilihan lengkap yang tersedia".
+Hindari klaim absolut seperti "termurah", "pasti tersedia", atau "harga resmi toko". Gunakan rumusan yang jujur seperti **"Estimasi terendah di antara pilihan lengkap yang tersedia"**.
 
-## 9. Accessibility and device acceptance
+---
 
-Use semantic landmarks, heading hierarchy, meaningful button labels, Visible focus, reduced-motion preference, text equivalents for chart/map, 44px touch targets where practical and WCAG minimum compliance, contrast target AA, 200% zoom and 320 CSS px reflow. Forms use label/error association and announce changes. Avoid hover-only interactions.
+## 9. Accessibility & Device Acceptance
 
-Test 360x800/390x844 phones, 768x1024 tablet, 1280x800 and 1920x1080 desktops, landscape, slow 4G simulation, no permission, keyboard-only and screen-reader smoke test. These are test presets, not user hardware requirements.
+- Landmark semantik (`header`, `nav`, `main`), hierarki heading teratur, fokus keyboard terlihat jelas, dukungan `prefers-reduced-motion`, target sentuh minimal `44px`, zoom 200%, dan reflow 320px.
+- Pengujian viewport mencakup ponsel (`360x800`, `390x844`), tablet (`768x1024`), dan desktop (`1280x800`, `1366x768`, `1920x1080`), navigasi keyboard-only, serta pemindaian `@axe-core/playwright`.
+- Pengujian perangkat fisik nyata dan *screen reader* manual tetap diperlukan sebelum pilot (`PD-027`).
 
-## 10. Design validation gate
+---
 
-Produce low-fidelity screens first, then prototype core flows. Observe 8–10 candidate users completing tasks; record errors, time and comprehension, prioritizing blocked tasks. Verify that users understand stale data and estimate limits. Review Design_System tokens against actual screens. No final visual assets or implementation currently exist; this file specifies direction and acceptance.
+## 10. Design Validation Gate
+
+Gunakan antarmuka lokal yang sudah berjalan untuk sesi tugas tanpa petunjuk bersama 8 sampai 10 calon pengguna (`PD-004`). Amati keberhasilan tugas, waktu penyelesaian, dan pemahaman pengguna terhadap data kedaluwarsa, opsi parsial, serta pengaruh ongkos perjalanan sebelum mengunci perubahan desain besar.

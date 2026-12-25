@@ -29,10 +29,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:workspace && pnpm lint && pnpm format:check
       - run: pnpm typecheck && pnpm test && pnpm build
+      - name: Verify synthetic pilot with independent PostgreSQL timestamps
+        run: |
+          node -e "const {Client}=require('./apps/api/node_modules/pg'); const c=new Client({connectionString:process.env.DATABASE_URL}); (async()=>{await c.connect();await c.query('CREATE DATABASE pd_pilot_test_1');await c.end()})()"
+          export DATABASE_URL='postgresql://postgres@127.0.0.1:55434/pd_pilot_test_1?schema=public'
+          pnpm db:migrate
+          pnpm test:pilot
       - run: pnpm db:migrate && pnpm db:seed
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: |
           pnpm start &
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3410/api/v1/health/ready
           pnpm test:integration
           pnpm test:e2e
+          pnpm exec playwright test --browser=webkit

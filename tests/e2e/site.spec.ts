@@ -118,3 +118,143 @@ test("mobile coverage switch and missing price", async ({ page }) => {
   await expect(page.getByText(/Harga terkini belum tersedia/)).toBeVisible();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
+
+test("zero travel is ranked, unknown travel and stale items are not", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/harga");
+  await page.getByText("Beras Medium", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tambah Beras Medium ke daftar" })
+    .click();
+  await page.getByText("Buka daftar belanja").click();
+  await page.getByLabel("Anggaran opsional").fill("16000");
+  await page.getByText("Bandingkan harga", { exact: true }).click();
+  await page.getByRole("checkbox").check();
+  await expect(page.getByText(/Isi ongkos perjalanan untuk/)).toBeVisible();
+  await page.locator("summary").click();
+  await page.getByLabel("Pasar Pucang").fill("0");
+  await expect(
+    page.getByRole("heading", { name: "Lengkap dengan ongkos (1)" }),
+  ).toBeVisible();
+  const ranked = page.locator(".offers").first();
+  await expect(ranked.getByText("Sisa anggaran Rp1.500")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Ongkos belum diketahui/ }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".offers").last().getByText("Tidak ada harga"),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await page.getByLabel("Pasar Pucang").fill("");
+  await expect(page.getByText(/Isi ongkos perjalanan untuk/)).toBeVisible();
+  await page
+    .getByLabel("Pilih wilayah")
+    .selectOption({ label: "Sukolilo, Surabaya" });
+  await expect(page.getByText("Toko Sari", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pasar Pucang", { exact: true })).toHaveCount(0);
+});
+test("merchant portal follows the active region", async ({ page }) => {
+  await login(page, "Pedagang");
+  await page.getByText("Portal pedagang").click();
+  const field = page.getByRole("combobox", { name: "Pedagang" });
+  await expect(field.locator("option")).toHaveText(["Pasar Pucang"]);
+  await page
+    .getByLabel("Pilih wilayah")
+    .selectOption({ label: "Sukolilo, Surabaya" });
+  await expect(field.locator("option")).toHaveText(["Kios Mentari"]);
+});
+test("lost report response can be retried without duplicate publication", async ({
+  page,
+}) => {
+  await login(page, "Pengguna");
+  await page.getByText("Laporan saya").click();
+  const note = "Retry " + Date.now();
+  await page.getByLabel("Harga (Rp)").fill("15300");
+  await page.getByLabel("Catatan").fill(note);
+  const keys: string[] = [];
+  await page.route("**/api/v1/price-reports", async (route) => {
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length === 1) {
+      const response = await route.fetch();
+      expect(response.status()).toBe(201);
+      await route.abort();
+    } else await route.continue();
+  });
+  const submit = page.getByText("Kirim laporan", { exact: true });
+  await submit.click();
+  await expect(page.getByText(/Koneksi terputus/)).toBeVisible();
+  await submit.click();
+  await expect(page.getByText(note, { exact: true })).toHaveCount(1);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[0]).toBe(keys[1]);
+});
+
+test("a delayed comparison cannot overwrite the new region", async ({
+  page,
+}) => {
+  await page.goto("/harga");
+  await page.getByText("Beras Medium", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tambah Beras Medium ke daftar" })
+    .click();
+  await page.getByText("Buka daftar belanja").click();
+  await expect(page.getByText(/sebelum ongkos/)).toBeVisible();
+  let resume!: () => void;
+  const held = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  await page.route(
+    "**/api/v1/comparisons",
+    async (route) => {
+      const response = await route.fetch();
+      started();
+      await held;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await page.getByText("Bandingkan harga", { exact: true }).click();
+  await ready;
+  await page
+    .getByLabel("Pilih wilayah")
+    .selectOption({ label: "Sukolilo, Surabaya" });
+  try {
+    await expect(page.getByText("Toko Sari", { exact: true })).toBeVisible();
+  } finally {
+    resume();
+  }
+  await page.unrouteAll({ behavior: "wait" });
+  await expect(page.getByText("Pasar Pucang", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Toko Sari", { exact: true })).toBeVisible();
+});
+
+test("a transient region proxy failure recovers once without replaying login", async ({
+  page,
+}) => {
+  let signedIn = false,
+    attempts = 0,
+    logins = 0;
+  await page.route("**/api/v1/demo", async (route) => {
+    logins++;
+    const response = await route.fetch();
+    signedIn = true;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/v1/regions", async (route) => {
+    if (signedIn && ++attempts === 1)
+      return route.fulfill({ status: 500, body: "Internal Server Error" });
+    await route.continue();
+  });
+  await login(page, "Pedagang");
+  expect(logins).toBe(1);
+  expect(attempts).toBeGreaterThanOrEqual(2);
+});

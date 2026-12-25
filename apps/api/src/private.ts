@@ -16,10 +16,10 @@ import {
   Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { db } from "./db";
+import { db, demo } from "./db";
 import { admin, Guard, type Session } from "./modules/auth/session";
 import { items, positive, uuid } from "./modules/shopping/compare";
-import { found, page, paging } from "./common/http";
+import { found, page, paging, windowArgs } from "./common/http";
 import { display } from "./public";
 import type { Prisma } from "./generated/client";
 const title = z.string().trim().min(2).max(80);
@@ -108,12 +108,14 @@ export class PrivateApi {
     );
   }
   @Get("shopping-lists") async lists(@Req() r: Session, @Query() q: unknown) {
+    const query = z.strictObject(paging).parse(q);
     return page(
       await db.basket.findMany({
+        ...windowArgs(query),
         where: { userId: r.user.id, archived: false },
         orderBy: { id: "asc" },
       }),
-      z.strictObject(paging).parse(q),
+      query,
     );
   }
   @Get("shopping-lists/:id") async detail(
@@ -201,7 +203,7 @@ export class PrivateApi {
     return db.report.findMany({
       where: { userId: r.user.id },
       include: { merchant: true, variant: true },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 100,
     });
   }
@@ -252,9 +254,17 @@ export class PrivateApi {
     await member(db, r.user.id, uuid.parse(id));
     return (
       await db.price.findMany({
-        where: { merchantId: id, withdrawn: null },
+        where: {
+          merchantId: id,
+          withdrawn: null,
+          sourceKind: demo ? undefined : { not: "SYNTHETIC" },
+        },
         include: { merchant: true, variant: true },
-        orderBy: { observedAt: "desc" },
+        orderBy: [
+          { observedAt: "desc" },
+          { createdAt: "desc" },
+          { id: "desc" },
+        ],
         take: 100,
       })
     ).map(display);
@@ -269,6 +279,7 @@ export class PrivateApi {
       .parse(q);
     return page(
       await db.report.findMany({
+        ...windowArgs(query),
         where: { status: query.status },
         include: { merchant: true, variant: true },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],

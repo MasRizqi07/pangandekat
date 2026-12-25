@@ -1,106 +1,118 @@
 # Security, Privacy and Threat Model | PanganDekat
 
-**Version:** 1.0.0 | **Status:** Security requirements and threat model, controls not yet tested
+> **Navigasi:** [README](README.md) · [Security Policy](.github/SECURITY.md) · [Architecture](Architecture.md) · [Database](Database.md) · [API](API.md) · [Testing](Testing.md)
 
-## 1. Scope and objectives
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Core Local Controls & Offline Auth Verification Implemented · Live Staging Auth, External Audit & Privacy Notice Finalization Pending
 
-Protect identity, price integrity, merchant permissions, private reports/evidence and availability. Minimize personal data and collect only required information. Use established security libraries and verified provider integrations rather than custom cryptography. Security requirements are cross-cutting, not a separate late sprint only.
+> [!IMPORTANT]
+> Kontrol keamanan inti telah diterapkan di kode lokal (`helmet`, rate limiting, validasi Zod `strictObject`, RLS PostgreSQL + pencabutan hak peran browser, verifikasi JWT JWKS `ES256`/`RS256` teruji offline, guard peran/kepemilikan, serta isolasi mode demo). Namun, **verifikasi OTP/JWKS live Supabase, tinjauan keamanan pra-pilot, dan legal review UU PDP masih berstatus terbuka**. Dokumen ini bukan sertifikasi keamanan atau kepatuhan hukum.
 
-## 2. Assets and trust boundaries
+---
 
-| Asset | Sensitivity | Controls |
+## 1. Scope and Objectives
+
+Melindungi identitas pengguna, integritas data harga, batas kewenangan pedagang dan moderator, kerahasiaan laporan serta bukti, serta ketersediaan layanan. PanganDekat meminimalkan pengumpulan data pribadi dan mengandalkan pustaka kriptografi standar (`jose`) serta penyedia identitas terkelola (Supabase Auth), bukan skema kriptografi kustom.
+
+---
+
+## 2. Assets & Trust Boundaries
+
+```mermaid
+flowchart LR
+    B["Browser / PWA\n(Untrusted Client)"] -->|Boundary 1: HTTPS + Headers| W["Next.js Web Proxy"]
+    W -->|Boundary 2: Rate Limit + Zod + JWT| A["NestJS API\n(PublicApi & PrivateApi)"]
+    A -->|Boundary 3: Asymmetric JWKS ES256/RS256| I["Supabase Auth Issuer"]
+    A -->|Boundary 4: Parameterized Prisma + RLS| D[("PostgreSQL 18\n(Restricted Role + UTC)")]
+    E["External / Field Sources"] -->|Boundary 5: Quarantine & Moderation| A
+```
+
+| Aset | Sensitivitas | Kontrol Utama |
 |---|---|---|
-| Public approved prices/catalog | Public, integrity critical | Provenance, audit, immutable facts, withdrawal |
-| User profile/saved lists/budget | Private | Owner scope, no public cache, minimal data |
-| Reports/evidence | Restricted | Owner/moderator ACL, private storage, temporary links |
-| Merchant memberships | Restricted | Admin grant/revoke, resource check, audit |
-| Tokens/secrets/DB credentials | Highly confidential | Secret store, short-lived token, no logging/client secrets |
-| Audit/logging | Restricted | Redaction, append-only policy, limited access |
-| Backup and restores | Restricted | Access control, encryption as configured, isolated drills |
+| **Harga & katalog publik terpublikasi** | Publik, integritas kritis | Provenans sumber, audit, observasi *append-only*, penarikan eksplisit |
+| **Profil, daftar tersimpan & anggaran** | Privat | Isolasi kepemilikan sisi server (`userId`), tanpa cache publik, data minimal |
+| **Laporan komunitas & bukti** | Terbatas | ACL pelapor/moderator, storage privat (upload dimatikan di P0 per `PD-026`) |
+| **Keanggotaan pedagang (`Member`)** | Terbatas | Grant/revoke oleh Admin, cek keanggotaan aktif per toko + audit |
+| **Token, rahasia & kredensial DB** | Sangat rahasia | Secret store terpisah, token berumur pendek, nol logging/klien |
+| **Audit & log operasional** | Terbatas | Redaksi PII/token, *append-only*, akses dibatasi |
+| **Backup & restore** | Terbatas | Kontrol akses, enkripsi provider, latihan restore terisolasi |
 
-Trust boundaries: browser → API; API → Auth issuer; API → DB/storage; admin/merchant portals → protected resources; external data source → quarantine/validation; CI/CD → environments.
+---
 
-## 3. Threat register
+## 3. Threat Register (`T01`–`T18`)
 
-| ID | Threat | Impact | Required mitigation / test |
+| ID | Ancaman | Dampak | Mitigasi & Status Pengujian |
 |---|---|---|---|
-| T01 | IDOR / BOLA on saved lists | Private data leak | Ownership check, foreign ID test |
-| T02 | Spoof client userId/role | Privilege escalation | Verified principal from token and server permissions; tamper test |
-| T03 | Cross-merchant modification | Price integrity | Active membership per merchant; revoked/foreign scope test |
-| T04 | Unauthorized admin action | Data manipulation | Strong role guard, audit, role matrix tests |
-| T05 | Fake reports and spam | Misinformation, moderation load | Rate cap, duplicate checks, pending status, human decision |
-| T06 | Double moderation | Duplicate publication | Transactional conditional transition and unique FK |
-| T07 | Data source injection/poisoning | Wrong prices | Authorized ingestion, schema/unit checks, quarantine |
-| T08 | Injection/XSS | Compromise/session abuse | Parameterized ORM, DTOs, output escaping, avoid HTML injection, CSP review |
-| T09 | Malicious file / path traversal | Evidence compromise | Private buckets, generated key, type/size/content validation, scanning or disable |
-| T10 | Token replay/expiry issues | Account misuse | TLS, verified issuer/signature/audience/expiry, expiry/recovery tests |
-| T11 | CORS/CSRF misconfiguration | Cross-site abuse | Exact allowlist; CSRF protection if cookie auth; safe token flow |
-| T12 | Secret leak in repo/client/log | Infrastructure compromise | Secret scanning, env validation, redaction, rotate |
-| T13 | Query/DoS abuse | Service outage | Pagination, payload limits, rate limits, timeouts, bounded comparison |
-| T14 | Insecure direct database access | Unauthorized data exposure | Restricted DB role, disable/deny application table direct anonymous access; tests |
-| T15 | Privacy abuse via location/evidence | Exposure of people | Optional coarse area, consent, redact, retention/deletion |
-| T16 | Supply-chain dependency compromise | Application compromise | Lockfile, review, scan, protected CI |
-| T17 | Misconfigured backup or migration | Data loss | Restore drill, migration review, environment separation |
-| T18 | Incorrect ranking misinformation | User misunderstanding | Complete-only ranking, freshness, variant basis and explicit estimate |
+| `T01` | IDOR / BOLA pada daftar tersimpan | Kebocoran/ubah data pribadi | Cek `userId` di server + tes ID asing (`api.test.mjs`) |
+| `T02` | Pemalsuan `userId`/peran dari klien | Eskalasi hak akses | Principal selalu dari JWT/sesi + lookup `Profile` server |
+| `T03` | Perubahan harga lintas pedagang | Kerusakan integritas harga | Cek `Member` aktif + `SELECT ... FOR UPDATE`; tes anggota dicabut & asing |
+| `T04` | Aksi admin tidak sah | Manipulasi katalog/peran | Guard `admin()` ketat + audit; tes matriks peran |
+| `T05` | Laporan palsu & spam | Misinformasi & beban moderasi | Rate limit, `Idempotency-Key`, status awal `PENDING`, keputusan manusia |
+| `T06` | Moderasi ganda / *self-approval* | Publikasi harga dobel | Tolak `userId === actor` (`403`), `updateMany WHERE status='PENDING'`, FK `reportId` unik |
+| `T07` | Injeksi / keracunan sumber data | Harga salah di katalog | Ingesti berizin, validasi satuan/waktu, filter `SYNTHETIC` di non-demo |
+| `T08` | SQL Injection / XSS | Kompromi akun & data | Prisma parameterized + `Prisma.sql`, Zod strict, `helmet()`, header `nosniff`/`DENY` |
+| `T09` | Unggahan berbahaya / path traversal | Kompromi storage/server | Upload bukti dinonaktifkan secara eksplisit di P0 (`PD-026`) |
+| `T10` | Replay / kedaluwarsa token | Penyalahgunaan sesi | Verifikasi `iss`, `aud="authenticated"`, `exp`, `iat`, `sub` UUID, `ES256`/`RS256` (`auth.test.ts`) |
+| `T11` | Misconfig CORS / CSRF | Penyalahgunaan lintas situs | Origin allowlist ketat; mode demo menolak request `cross-site` dan host non-loopback |
+| `T12` | Kebocoran rahasia di repo/klien/log | Kompromi infrastruktur | `.gitignore` blokir `.env*`/`*.key`/`*.pem`, log hanya metadata permintaan |
+| `T13` | Penyalahgunaan kueri / DoS | Gangguan layanan | Batas body `64kb`, paginasi maks `100`, keranjang maks `30` item, rate limit per rute |
+| `T14` | Akses database langsung tanpa izin | Kebocoran tabel privat | Migrasi `002_access` aktifkan RLS & `REVOKE ALL` dari peran `anon` dan `authenticated` |
+| `T15` | Penyalahgunaan privasi lokasi/bukti | Paparan identitas warga | Tanpa paksaan geolokasi (`Permissions-Policy: geolocation=()`), endpoint `/privacy-requests` |
+| `T16` | Kerentanan rantai pasok dependensi | Kompromi aplikasi | `--frozen-lockfile`, `pnpm audit --prod` (0 kerentanan pada bukti Phase 1) |
+| `T17` | Kesalahan backup atau migrasi | Kehilangan data | Migrasi SQL terkelola, restore drill lokal teruji, isolasi lingkungan wajib |
+| `T18` | Peringkat harga menyesatkan | Salah keputusan pengguna | Peringkat khusus keranjang lengkap & segar (<=48 jam), label simulasi & batas jelas |
 
-## 4. Authentication and authorization
+---
 
-Use managed Supabase Auth for sign-in, recovery and token issuance according to reviewed integration. Validate token server-side via supported verification mechanism. Check signature, issuer, configured audience, expiry, and subject. Do not merely decode token. Handle key refresh/rotation and fail closed for protected route if verification fails. Map subject to internal user; auth credentials remain in provider. Use secure browser token handling recommended by provider; never put tokens in URLs or log. Review XSS and CSRF model if sessions use cookies (Secure, HttpOnly when applicable, SameSite, CSRF defenses).
+## 4. Authentication & Authorization Matrix
 
-| Action | Guest | User | Merchant member | Moderator | Admin |
+### Verifikasi Token (`apps/api/src/modules/auth/verify.ts`)
+- Di luar mode `LOCAL_DEMO=yes`, `AUTH_ISSUER` wajib berupa URL HTTPS kanonik Supabase yang diakhiri `/auth/v1` (tanpa trailing slash, query, atau kredensial URL).
+- Verifikasi menggunakan `jose` (`createRemoteJWKSet` + `jwtVerify`) khusus algoritma asimetris **`ES256`** dan **`RS256`** dengan pemeriksaan `issuer`, `audience: "authenticated"`, `role: "authenticated"`, penolakan `is_anonymous === true`, klaim `exp`/`iat`/`sub` UUID valid, serta *fail closed* bila gagal.
+- Mode demo lokal menolak dijalankan bila `NODE_ENV=production`, `DATABASE_URL` non-loopback, `DEMO_KEY < 40` karakter, atau `AUTH_ISSUER` aktif. Mode non-demo juga menolak startup jika mendeteksi profil demo atau baris `SYNTHETIC` di database.
+
+### Matriks RBAC Server-Side
+
+| Aksi | Tamu | `USER` | Anggota Toko Aktif | `MODERATOR` | `ADMIN` |
 |---|---|---|---|---|---|
-| Browse public approved prices | yes | yes | yes | yes | yes |
-| Compare transient basket | yes | yes | yes | yes | yes |
-| Saved list/report own | no | own | own | own | own |
-| Merchant update | no | no | assigned active merchant | no unless assigned | only explicit authorized operation |
-| Review reports/evidence | no | own status only | own status only | assigned permission | authorized |
-| Approve/reject | no | no | no | yes | yes |
-| Manage catalog/membership | no | no | no | no | yes |
-| View audit | no | no | no | scoped if required | restricted |
+| Jelajah harga, riwayat & perbandingan | Ya | Ya | Ya | Ya | Ya |
+| Daftar tersimpan & permintaan privasi sendiri | Tidak | Milik sendiri | Milik sendiri | Milik sendiri | Milik sendiri |
+| Kirim & cek laporan komunitas | Tidak | Milik sendiri | Milik sendiri | Milik sendiri | Milik sendiri |
+| Perbarui harga & riwayat toko | Tidak | Tidak | Toko ditugaskan saja | Tidak (kecuali ditugaskan) | Tidak (kecuali ditugaskan) |
+| Tinjau & putuskan antrean moderasi | Tidak | Tidak | Tidak | Ya (bukan laporan sendiri) | Ya (bukan laporan sendiri) |
+| Lihat log audit | Tidak | Tidak | Tidak | Ya | Ya |
+| Tarik harga (`withdraw`), kelola katalog/wilayah/toko/keanggotaan | Tidak | Tidak | Tidak | Tidak | Ya |
 
-Roles additive only through explicit grants; admin does not get implicit merchant-write route bypass unless designed. Deny by default. Test anonymous, expired, wrong audience, user member of different merchant, revoked member, moderator and admin. Return 404 for private resource existence concealment where appropriate, consistent documented behavior.
+---
 
-## 5. Application hardening
+## 5. Application Hardening Summary
 
-- Schema allowlist, no mass assignment, explicit DTO mapping. Validate range/unit, UUID, cursor, body size, file limits.
-- All database access parameterized; raw SQL bound parameters, reviewed.
-- Content Security Policy and security headers reviewed; XSS sanitization/escaping; no user HTML.
-- Rate limit auth/report/comparison separately, tune from baseline; multi-instance limits require shared implementation.
-- CORS explicit allowed origin/method/header; no broad wildcard credential configuration. Enforce HTTPS.
-- Secure upload: generated storage key, private bucket, grant scoped per report, size max 5MiB candidate, MIME sniff plus content validation, scan/quarantine. If inability to safely scan/validate, disable evidence upload in P0 and accept structured reports only. No filenames used as paths.
-- Audit: user/actor ID, action, entity, request ID, outcome; redact sensitive metadata; restrict and monitor access. Audit changes to verification, membership and withdrawal.
-- Rate and abuse: correction/appeal channel, block recurrent malicious contributors through documented policy, no public personal data.
+- **Web Security Headers (`apps/web/next.config.mjs`):** `poweredByHeader: false`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy: geolocation=(), camera=(), microphone=()`.
+- **API Hardening (`apps/api/src/main.ts`):** `helmet()`, `Cache-Control: private, no-store`, `json({ limit: "64kb" })`, rate limiter global & khusus (`/comparisons`, `/price-reports`), pengikatan host default `127.0.0.1` (hanya `0.0.0.0` bila non-demo + `BIND_PUBLIC=yes` di belakang ingress berizin), serta pesan galat terstandar tanpa stack trace atau detail SQL.
 
-## 6. Privacy and data lifecycle
+---
 
-Collect minimal account identifier, optional display name, voluntarily selected region and own lists/reports. Avoid bank/payment data, exact home address, persistent precise location, government IDs and unnecessary contact. Ask location permission only for relevant P1 action; manual alternative. Do not include raw location in analytics. Merchant public address only with consent. Evidence may contain receipt/phone/name; instruct redaction, validate purpose, restrict access and avoid whole files in logs.
+## 6. Privacy & Data Lifecycle
 
-Before real-user pilot, establish privacy notice, controller/contact, lawful processing basis, consent when needed, data subject request procedure, retention schedule, deletion/anonymization process and processor/provider agreements as relevant. Review applicable Indonesian Personal Data Protection rules (including UU No. 27 Tahun 2022) with qualified guidance when needed. This is design guidance, not legal compliance certification.
+- Data yang dikumpulkan dibuat seminimal mungkin: UUID subject auth, daftar belanja tersimpan sukarela, dan laporan harga. PanganDekat tidak meminta data rekening bank, KTP, alamat rumah, atau geolokasi presisi persisten.
+- Sebelum pilot nyata, pemilik proyek perlu menetapkan pemberitahuan privasi final, kontak pengelola data, dasar pemrosesan yang sah, prosedur respons `Akses`/`Koreksi`/`Penghapusan`, dan jadwal retensi dengan memperhatikan prinsip **UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)**.
 
-Proposed retention for decision: private evidence 90 days after report resolution, operational logs 30 days, backup expiration according to provider and approved policy, immutable price facts maintained only with minimized contributor attribution. Resolve retention for audit records and account deletion; document who can access backup and how deletion propagates. Test deletion/anonymization in staging.
+---
 
-## 7. Secret management
+## 7. Incident Response Runbook
 
-Environment variables typed and validated at boot. Public build variables only public URLs/anonymous key if intended. Never place service role/DB/CI secret in NEXT_PUBLIC or client bundle. Separate staging and production secrets; short-lived deployment credentials where supported; least privilege and protected environments. Maintain test fixtures devoid of actual data. Scan repo, commit history when incident, build output and dependencies. Rotate suspected leaked key immediately; do not commit .env.
+1. **Deteksi & Klasifikasi:** catat waktu (UTC), `requestId`, dan dampak tanpa menuliskan PII.
+2. **Isolasi (Containment):** cabut kredensial/keanggotaan terdampak, nonaktifkan rute/sumber bermasalah, atau hentikan publikasi harga. Operasi destruktif wajib disetujui pemilik.
+3. **Preservasi Bukti:** simpan log dan jejak audit pada penyimpanan terbatas; jangan pernah menghapus riwayat untuk menutupi insiden.
+4. **Remediasi & Verifikasi:** perbaiki akar masalah, tambah tes regresi, rotasi rahasia bila relevan, uji di staging, dan lakukan pemulihan data hanya lewat rencana terverifikasi.
+5. **Tindak Lanjut Insiden Integritas Harga:** tarik observasi terdampak melalui `/admin/observations/:id/withdraw` dengan alasan eksplisit, evaluasi sumber terkait, dan komunikasikan koreksi secara jujur.
 
-## 8. Incident runbook
+---
 
-1. Detect and classify impact; record time, request IDs, affected scope without PII.
-2. Contain: revoke compromised credentials/membership, disable affected route/source, pause publication or rollback app. Owner approves high-risk destructive operations.
-3. Preserve needed logs/evidence in restricted storage; do not delete history to conceal issue.
-4. Remediate: fix root cause, tests, rotate tokens/keys, restore data only through approved plan.
-5. Verify staging, deploy controlled fix, smoke and monitor.
-6. Assess user/regulatory notifications with qualified privacy/legal guidance if relevant. Record timeline and CAPA.
+## 8. Pre-Pilot Security Checklist
 
-Price integrity incident: withdraw affected observations with reason, flag stale/uncertain, re-review source and notify affected users only if appropriate. No unsupported assurance. Service outage: serve safe public information only if genuinely cached and marked stale.
-
-## 9. Release security checklist
-
-- Auth issuer/expiry and negative tests pass; guard coverage and ownership checked.
-- Merchant roles, admin privileges, direct DB restrictions and evidence private access tested.
-- DTO, rate/body limits, CORS, CSRF model, safe error messages and no secrets verified.
-- Dependency/secret scans, lockfile review, migration and backup restore verified.
-- Incident owner/contact, privacy notice, retention and support channel established.
-- No unresolved critical findings; high findings reviewed with documented mitigation and owner approval or block release.
-
-Security controls require implementation and verification. This document does not claim the product is secure or legally compliant.
+- [x] Verifier JWT asimetris (`ES256`/`RS256`) dan validasi issuer HTTPS diuji offline (`auth.test.ts`).
+- [x] RLS PostgreSQL dan pencabutan hak `anon`/`authenticated` diterapkan pada seluruh 9 tabel (`002_access`).
+- [x] Tes negatif kepemilikan daftar, pencabutan keanggotaan toko, *self-approval*, dan moderasi serentak lulus (`api.test.mjs`).
+- [x] `pnpm audit --prod` bersih pada bukti Phase 1 dan upload bukti dinonaktifkan aman (`PD-026`).
+- [ ] Verifikasi live OTP/JWKS Supabase pada lingkungan staging non-demo.
+- [ ] Review CORS/reverse proxy, batas laju lintas klien nyata, pemberitahuan privasi final, dan audit keamanan pra-pilot.

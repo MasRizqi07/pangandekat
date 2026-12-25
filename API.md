@@ -1,183 +1,216 @@
 # API Contract | PanganDekat
 
-**Version:** v1 baseline | **Status:** Contract design, implement OpenAPI and validate during foundation
+> **Navigasi:** [README](README.md) · [Architecture](Architecture.md) · [Database](Database.md) · [Security](Security.md) · [Testing](Testing.md)
 
-## 1. Standards
+**Version:** v1.1 (Aligned with `apps/api/src/public.ts` & `private.ts`) | **Updated:** 2026-12-25 | **Status:** Implemented Locally · Published OpenAPI Spec Pending
 
-Base path /api/v1. HTTPS, JSON, UTF-8. REST semantics. API source-of-truth generated/reviewed OpenAPI with operation IDs and examples; typed client generated or maintained against contract. IDs UUID strings, timestamps RFC3339 UTC, money IDR integer decimal strings, base quantities integer strings for exactness, enum strings. Pagination uses cursor and capped limit (default 20, max 100); stable sort. Reject unexpected fields for mutations and validate length/type/range.
+> [!NOTE]
+> Kontrak ini diselaraskan dengan rute aktif di `apps/api/src/main.ts`, `apps/api/src/public.ts`, dan `apps/api/src/private.ts`. Penerbitan berkas spesifikasi OpenAPI YAML otomatis di `docs/api/` masih menjadi item terbuka sebelum staging.
 
-Public reads require no token but are rate limited. Protected routes require verified access JWT; server principal, role and membership determine authorization. CORS allowlist exact approved web origins; preflight minimal methods/headers; no blanket wildcard with credentials. Comparison is compute-only POST, no persisted guest record. Safe errors and request IDs.
+---
 
-## 2. Endpoint inventory
+## 1. Standards & Security Defaults
 
-| Method/path | Role | Contract |
+- **Base Path:** `/api/v1` (UTF-8 JSON, HTTPS wajib pada deployment hosted).
+- **Tipe Data Ketat:** ID memakai UUID lowercase, stempel waktu dalam RFC3339 UTC, nominal uang IDR dan kuantitas dasar diserialisasi sebagai **string integer** (`BigInt` -> `string`) untuk mencegah kehilangan presisi di JSON.
+- **Validasi Input:** seluruh body dan query divalidasi dengan `zod` (`z.strictObject`), sehingga field tidak dikenal otomatis ditolak (`422`). Ukuran payload JSON dibatasi maksimal **64 KiB**.
+- **Paginasi Kursor:** `?limit=20&cursor=<uuid>` (`limit` default 20, maksimum 100) dengan urutan deterministik.
+- **Header & Logging:** setiap respons menyertakan `X-Request-ID`, `Cache-Control: private, no-store`, dan header `helmet()`. Log terstruktur mencatat `requestId`, `method`, template `path`, `status`, dan `ms` tanpa token atau PII.
+- **Unggah Bukti:** endpoint unggah bukti (`POST /price-reports/:id/evidence-upload`) **dinonaktifkan secara eksplisit di P0** sesuai `PD-026` hingga mekanisme storage privat dan pemindaian konten terverifikasi.
+
+---
+
+## 2. Active Endpoint Inventory
+
+### A. Public Routes (`apps/api/src/public.ts`)
+
+| Method & Path | Akses | Deskripsi & Kontrak |
 |---|---|---|
-| GET /regions | Public | Active supported regions, parent filter |
-| GET /commodities | Public | Search, category, pagination |
-| GET /commodities/:id/variants | Public | Comparable variant definitions |
-| GET /prices | Public | regionId, variantId, merchantId optional; latest eligible and status |
-| GET /prices/history | Public | variantId, regionId, merchantId optional, from/to capped |
-| GET /merchants | Public | regionId, marketId optional, pagination |
-| GET /merchants/:id | Public | Approved public fields, no private contact/credentials |
-| POST /comparisons | Public | Bounded basket, region, optional per-store travel costs |
-| GET /me | Auth | Own profile and effective permissions |
-| GET /shopping-lists | Auth | Own list cursor |
-| POST /shopping-lists | Auth | Create own list with validated item set |
-| GET /shopping-lists/:id | Owner | Own list detail |
-| PATCH /shopping-lists/:id | Owner | Title/items replace or explicit documented patch; validate ownership |
-| DELETE /shopping-lists/:id | Owner | Archive/remove according to retention; 204 |
-| PUT /shopping-lists/:id/budget | Owner | Set positive budget amount or clear via documented operation |
-| POST /price-reports | Auth | Submit pending report; idempotency key |
-| GET /price-reports/mine | Auth | Own report statuses |
-| GET /price-reports/:id | Owner/moderator | Authorized status/detail; private evidence restricted |
-| POST /price-reports/:id/evidence-upload | Owner | Private restricted upload grant if evidence enabled |
-| PATCH /merchants/:id/prices | Merchant member | Append new observation, not mutate history; idempotent key |
-| GET /merchants/:id/price-history | Authorized member | Merchant scoped management history |
-| GET /admin/reports | Moderator/admin | Pending/review queue; filters |
-| POST /admin/reports/:id/approve | Moderator/admin | Atomic approve and publish |
-| POST /admin/reports/:id/reject | Moderator/admin | Resolve, mandatory reason |
-| POST /admin/observations/:id/withdraw | Authorized admin | Withdraw fact with reason/audit |
-| POST /admin/commodities | Admin | Catalog entry; duplicate conflict |
-| PATCH /admin/commodities/:id | Admin | Allowed metadata only |
-| POST /admin/merchants/:id/memberships | Admin | Assign scoped merchant membership |
-| PATCH /admin/memberships/:id | Admin | Update/revoke, audit |
-| GET /health/live | Infra/public minimal | Process alive, no internals |
-| GET /health/ready | Infra | DB/dependency readiness, minimal sanitized response |
+| `GET /health/live` | Publik / Infra | Memeriksa proses API hidup (`{ ok: true }`) tanpa detail internal |
+| `GET /health/ready` | Infra | Memeriksa kesiapan koneksi PostgreSQL (`SELECT "id" FROM "Price" LIMIT 1`) |
+| `GET /config` | Publik | Mengembalikan `{ demo, personas }` (`personas` kosong di luar mode demo) |
+| `POST /demo` | Lokal Demo Saja | Menerbitkan sesi persona simulasi (hanya aktif jika `LOCAL_DEMO=yes`) |
+| `GET /regions` | Publik | Daftar wilayah aktif yang didukung |
+| `GET /commodities` | Publik | Katalog komoditas/varian (`search`, `category`, `cursor`, `limit`) |
+| `GET /commodities/:id/variants` | Publik | Detail varian komoditas berdasarkan UUID |
+| `GET /merchants` | Publik | Daftar pedagang aktif berdasarkan `regionId` (`cursor`, `limit`) |
+| `GET /merchants/:id` | Publik | Profil pedagang publik aktif beserta wilayahnya |
+| `GET /prices` | Publik | Observasi terbaru non-withdrawn (`regionId` wajib, `variantId`/`merchantId` opsional, `cursor`, `limit`) |
+| `GET /prices/history` | Publik | Riwayat observasi (`regionId`, `variantId` wajib; `merchantId`, `from`, `to` opsional; rentang maks 90 hari, default 30 hari) |
+| `POST /comparisons` | Publik | Perbandingan keranjang *compute-only* (1–30 item, anggaran & ongkos per toko opsional) |
 
-P1 endpoints: opt-in notification subscriptions, favourites, repeating lists, geographically filtered list/map. Version and document independently. Authentication sign-in/recovery is delegated to approved provider integration; no custom password API in this contract.
+### B. Authenticated & Role-Scoped Routes (`apps/api/src/private.ts`)
 
-## 3. Standard envelopes
+Seluruh rute berikut dilindungi oleh `Guard` (`Authorization: Bearer <token>`) dan menolak permintaan tanpa token valid (`401`).
 
-Successful collection:
+| Method & Path | Peran / Cakupan | Deskripsi & Kontrak |
+|---|---|---|
+| `GET /me` | Auth | Profil pengguna saat ini, peran efektif, dan daftar keanggotaan toko aktif |
+| `POST /privacy-requests` | Auth | Mencatat permintaan privasi (`Akses`, `Koreksi`, `Penghapusan`) ke `Audit` |
+| `GET /shopping-lists` | Owner | Daftar belanja tersimpan milik sendiri yang belum diarsipkan (`cursor`, `limit`) |
+| `GET /shopping-lists/:id` | Owner | Detail daftar belanja milik sendiri (`404` untuk ID milik pengguna lain) |
+| `POST /shopping-lists` | Auth | Menyimpan daftar belanja baru (validasi seluruh `variantId` & kuantitas) |
+| `PATCH /shopping-lists/:id` | Owner | Memperbarui judul, item, dan anggaran daftar milik sendiri |
+| `PUT /shopping-lists/:id/budget` | Owner | Mengatur `budgetIdr` positif atau menghapusnya (`null`) |
+| `DELETE /shopping-lists/:id` | Owner | Mengarsipkan daftar (`archived = true`), mengembalikan `204 No Content` |
+| `POST /price-reports` | Auth | Mengirim laporan harga `PENDING`; wajib header `Idempotency-Key` (`^[a-zA-Z0-9_-]{8,100}$`) |
+| `GET /price-reports/mine` | Auth | Riwayat status laporan yang dikirim pengguna sendiri (maks 100 terbaru) |
+| `GET /price-reports/:id` | Owner / Mod / Admin | Detail laporan (pengguna biasa hanya boleh membaca miliknya) |
+| `PATCH /merchants/:id/prices` | Active Merchant Member | Menambah observasi baru *append-only* (`sourceKind: MERCHANT`); wajib `Idempotency-Key` |
+| `GET /merchants/:id/price-history` | Active Merchant Member | Riwayat observasi non-withdrawn khusus toko tempat pengguna menjadi anggota aktif |
+| `GET /admin/reports` | Moderator / Admin | Antrean laporan dengan filter `status` (`PENDING`/`APPROVED`/`REJECTED`) & paginasi kursor |
+| `POST /admin/reports/:id/approve` | Moderator / Admin | Persetujuan atomik + publikasi `Price` (`COMMUNITY`) + audit; tolak `403` untuk *self-approval*, `409` jika sudah diproses |
+| `POST /admin/reports/:id/reject` | Moderator / Admin | Penolakan laporan `PENDING` dengan `reason` wajib (3–400 karakter) + audit |
+| `POST /admin/observations/:id/withdraw` | Admin | Penarikan observasi aktif dengan `reason` wajib + audit |
+| `GET /admin/audit` | Moderator / Admin | 100 catatan audit terbaru |
+| `GET /admin/memberships` | Admin | Daftar keanggotaan pedagang seluruh toko |
+| `POST /admin/merchants/:id/memberships` | Admin | Menetapkan atau mengaktifkan kembali keanggotaan pedagang (`userId`) + audit |
+| `PATCH /admin/memberships/:id` | Admin | Mengaktifkan atau mencabut (`active: boolean`) keanggotaan pedagang + audit |
+| `POST /admin/commodities` | Admin | Menambah entri katalog (`name`, `category`, `unit: g | ml`) + audit |
+| `PATCH /admin/commodities/:id` | Admin | Mengubah kategori komoditas + audit |
+| `POST /admin/merchants` | Admin | Menambah pedagang baru pada wilayah tertentu + audit |
+| `POST /admin/regions` | Admin | Menambah wilayah baru + audit |
+| `PATCH /admin/regions/:id` | Admin | Mengubah nama wilayah + audit |
 
+---
+
+## 3. Standard Response & Error Envelopes
+
+### Koleksi & Sumber Daya Tunggal
+
+```json
+{
+  "data": [
     {
-      "data": [ ... ],
-      "meta": { "nextCursor": null, "limit": 20 },
-      "requestId": "req_example"
+      "id": "uuid",
+      "observationId": "uuid",
+      "variantId": "uuid",
+      "variantLabel": "Beras Medium",
+      "merchantId": "uuid",
+      "merchantName": "Pasar Pucang",
+      "observedAt": "2026-12-22T02:00:00.000Z",
+      "priceIdr": "14500",
+      "packageQuantityBase": "1000",
+      "baseUnit": "g",
+      "sourceKind": "SYNTHETIC",
+      "freshnessHours": 48,
+      "freshness": "FRESH"
     }
+  ],
+  "meta": {
+    "nextCursor": null,
+    "limit": 20
+  },
+  "requestId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
 
-Single resource uses data object; 204 no body. Avoid exposing DB entity fields by default. Error:
+### Format Galat Terstandar (Sanitized)
 
-    {
-      "error": {
-        "code": "INVALID_QUANTITY",
-        "message": "Masukkan jumlah yang valid.",
-        "fields": [{ "path": "items[0].quantityBase", "code": "POSITIVE_REQUIRED" }]
-      },
-      "requestId": "req_example"
-    }
+```json
+{
+  "requestId": "550e8400-e29b-41d4-a716-446655440000",
+  "error": {
+    "code": "HTTP_422",
+    "message": "Periksa nilai dan satuan."
+  }
+}
+```
 
-| HTTP | Use |
-|---|---|
-| 200/201 | Success / resource created |
-| 204 | Successful no-content operation |
-| 400 | Malformed input, invalid cursor |
-| 401 | No/invalid/expired token for protected operation |
-| 403 | Authenticated but role/scope forbidden (or 404 to conceal resource) |
-| 404 | Resource not present/accessible |
-| 409 | State/duplicate/version conflict |
-| 422 | Valid syntax, domain validation failure |
-| 429 | Rate exceeded; retry guidance when practical |
-| 500/503 | Sanitized unexpected/unavailable; request ID |
+| HTTP | Makna Standar | Pesan Klien Default |
+|---|---|---|
+| `200` / `201` | Berhasil / sumber daya dibuat | - |
+| `204` | Berhasil tanpa body (mis. arsip daftar belanja) | - |
+| `400` | Input tidak valid, kursor tidak cocok, atau batasan domain dasar gagal | "Periksa data masukan." |
+| `401` | Token tidak ada, kedaluwarsa, atau gagal verifikasi | "Silakan masuk kembali." |
+| `403` | Terautentikasi tetapi peran/keanggotaan/aturan *self-approval* melarang | "Akses ditolak." |
+| `404` | Sumber daya tidak ditemukan atau disembunyikan untuk mencegah kebocoran eksistensi | "Data tidak ditemukan." |
+| `409` | Konflik status, duplikasi unik, atau konflik payload `Idempotency-Key` | "Data sudah berubah atau terdaftar." |
+| `413` | Payload melebihi batas `64kb` | "Data terlalu besar." |
+| `422` | Gagal validasi skema Zod | "Periksa nilai dan satuan." |
+| `429` | Batas laju permintaan terlampaui | "Terlalu banyak permintaan. Coba lagi nanti." |
+| `503` | Layanan/database sementara tidak tersedia (stack trace/SQL tidak pernah dikembalikan) | "Layanan sementara tidak tersedia." |
 
-Error code is stable for client mapping; stack traces/SQL/tokens never returned.
+---
 
-## 4. Price query example
+## 4. Basket Comparison Contract (`POST /api/v1/comparisons`)
 
-GET /api/v1/prices?regionId=...&variantId=...&limit=20
+### Request
 
-    {
-      "data": [{
-        "observationId": "uuid",
-        "merchantId": "uuid",
-        "merchantName": "Contoh toko",
-        "variantId": "uuid",
-        "variantLabel": "Beras medium",
-        "packageQuantityBase": "1000",
-        "baseUnit": "g",
-        "priceIdr": "14000",
-        "observedAt": "2026-12-20T02:00:00Z",
-        "sourceKind": "MERCHANT",
-        "sourceLabel": "Pedagang",
-        "verificationStatus": "ATTRIBUTED",
-        "freshness": "FRESH",
-        "freshnessHours": 48
-      }],
-      "meta": { "nextCursor": null, "limit": 20 },
-      "requestId": "req_example"
-    }
+```json
+{
+  "regionId": "uuid",
+  "items": [
+    { "variantId": "uuid-1", "quantityBase": "2000" },
+    { "variantId": "uuid-2", "quantityBase": "500" }
+  ],
+  "budgetIdr": "150000",
+  "transportEstimates": [
+    { "merchantId": "uuid-shop", "amountIdr": "5000" }
+  ],
+  "sortBy": "GOODS_ESTIMATE"
+}
+```
 
-Example uses fictional values and UUID placeholders. Reference prices expose merchantId null and explicit regional scope. UI never calls a relative timestamp "live" when data is old. Withdrawal excludes latest listing; history endpoint may label according to policy.
+- `items`: 1 sampai 30 varian unik, `quantityBase` integer positif (`^[1-9]\d{0,8}$`).
+- `transportEstimates`: opsional (maks 100 toko unik di wilayah terpilih), `amountIdr` integer `>=0` (`0` dibedakan tegas dari tidak diisi/`null`).
+- `sortBy`: `GOODS_ESTIMATE` (default) atau `TOTAL_WITH_TRANSPORT`.
 
-## 5. Basket comparison contract
+### Response
 
-Request POST /api/v1/comparisons:
-
-    {
-      "regionId": "uuid",
-      "items": [
-        { "variantId": "uuid", "quantityBase": "2000" },
-        { "variantId": "uuid", "quantityBase": "500" }
-      ],
-      "budgetIdr": "150000",
-      "transportEstimates": [
-        { "merchantId": "uuid", "amountIdr": "5000" }
-      ],
-      "sortBy": "GOODS_ESTIMATE"
-    }
-
-Constraints: 1–30 items; variant IDs unique or explicitly reject duplicated variants; canonical quantities >0 and bounded; budget optional positive; transport optional >=0 with unique merchant; sortBy GOODS_ESTIMATE default, TOTAL_WITH_TRANSPORT only for complete options with known transport.
-
-Response data:
-
-    {
-      "computedAt": "2026-12-20T03:00:00Z",
-      "basis": "GOODS_ESTIMATE",
-      "completeOptions": [{
-        "merchantId": "uuid",
+```json
+{
+  "data": {
+    "computedAt": "2026-12-22T03:00:00.000Z",
+    "basis": "GOODS_ESTIMATE",
+    "completeOptions": [
+      {
+        "merchantId": "uuid-shop",
+        "merchantName": "Pasar Pucang",
+        "complete": true,
         "matchedCount": 2,
         "requestedCount": 2,
-        "goodsEstimateIdr": "135000",
+        "goodsEstimateIdr": "50000",
         "transportEstimateIdr": "5000",
-        "totalEstimateIdr": "140000",
+        "totalEstimateIdr": "55000",
+        "basisIdr": "50000",
+        "remainingIdr": "100000",
         "items": [
-          { "variantId": "uuid", "observationId": "uuid", "status": "MATCHED", "lineEstimateIdr": "70000" },
-          { "variantId": "uuid", "observationId": "uuid", "status": "MATCHED", "lineEstimateIdr": "65000" }
+          {
+            "variantId": "uuid-1",
+            "status": "MATCHED",
+            "observationId": "uuid-obs-1",
+            "sourceKind": "MERCHANT",
+            "observedAt": "2026-12-22T02:00:00.000Z",
+            "lineEstimateIdr": "29000"
+          },
+          {
+            "variantId": "uuid-2",
+            "status": "MATCHED",
+            "observationId": "uuid-obs-2",
+            "sourceKind": "MERCHANT",
+            "observedAt": "2026-12-22T02:00:00.000Z",
+            "lineEstimateIdr": "21000"
+          }
         ]
-      }],
-      "partialOptions": [{
-        "merchantId": "uuid",
-        "matchedCount": 1,
-        "requestedCount": 2,
-        "goodsEstimateIdr": null,
-        "totalEstimateIdr": null,
-        "items": [
-          { "variantId": "uuid", "status": "MATCHED", "lineEstimateIdr": "68000" },
-          { "variantId": "uuid", "status": "MISSING", "lineEstimateIdr": null }
-        ]
-      }],
-      "limitations": ["ESTIMATE_NOT_QUOTE", "AVAILABILITY_UNKNOWN"]
-    }
+      }
+    ],
+    "partialOptions": [],
+    "limitations": ["ESTIMATE_NOT_QUOTE", "AVAILABILITY_UNKNOWN"]
+  },
+  "requestId": "req_example"
+}
+```
 
-The actual implementation should include observation time/source in each matched item or a resolvable observation reference. Include STALE, INCOMPATIBLE, MISSING as appropriate; reference-only region data not eligible merchant item. Travel unknown remains null, not zero. Complete goods options with unknown transport can still be ranked under GOODS_ESTIMATE; under TOTAL_WITH_TRANSPORT show known-travel ranks and distinguish others.
+---
 
-## 6. Report contract
+## 5. Rate Limits & Idempotency Rules
 
-POST /price-reports requires Idempotency-Key (length bound, unique per authenticated user) and body merchantId, variantId, priceIdr, inputQuantity, inputUnit, observedAt, optional note. Validate source dimension, timestamp, package size, membership only where merchant write; community member may report an approved public merchant. Return 201 pending with ID/status; repeat key with same payload returns original result; different payload same key 409.
+| Cakupan Rute | Mode Non-Demo | Mode Lokal Demo (`LOCAL_DEMO=yes`) |
+|---|---|---|
+| **Global API** | `300` req / menit / IP | `1500` req / menit / IP |
+| **`POST /api/v1/comparisons`** | `10` req / menit / IP | `120` req / menit / IP |
+| **`POST /api/v1/price-reports`** | `15` req / menit / IP | `100` req / menit / IP |
 
-Evidence upload: issue short-lived restricted upload URL only for report owner, validate object key, size/type, quarantine/scan or disable upload if secure workflow unavailable. Finalize metadata server-side, no public object URLs. Moderator views scoped signed read URLs with short TTL.
-
-Approve/reject accepts reason for decision, optionally concurrency version. Conditional transition pending only; one observation per approved report. Repeat same operation safely or return 409 documented. Withdraw requires explicit reason; no physical destructive deletion via public endpoint.
-
-## 7. API security, cache and limits
-
-- Public GET may have short explicitly configured cache TTL; prevent caching private/auth data with appropriate Cache-Control.
-- Per-route rate limit candidates: public 60/min/IP, comparison 10/min/IP, report 5/min/user, merchant update 30/min/member; tune after load and abuse testing. Do not claim distributed limiting until multi-instance mechanism verified.
-- Bound request body; initial JSON max ~64KiB, evidence max 5MiB JPEG/PNG/PDF only if enabled and content validated.
-- Log request ID, path template, status, duration, outcome; not tokens, contents, evidence or raw sensitive fields.
-- Return Retry-After when applicable. No automatic repeated non-idempotent mutation.
-- Version breaking changes with new version or compatibility migration; document deprecation and clients.
-
-## 8. Contract verification
-
-Author reviewed OpenAPI YAML/generated schema, validation DTOs, auth guard metadata and typed client. Contract tests validate response examples/schema, access matrix and errors. Integration tests prove integer/decimal serialization, pagination, concurrent approve and idempotency. Check that actual API routes and documented paths match before release.
+- Rate limiter saat ini bersifat *in-memory* untuk satu instance API; lingkungan multi-instance di masa depan memerlukan shared store (mis. Redis) sesuai `ADR-014`.
+- Endpoint mutasi `POST /price-reports` dan `PATCH /merchants/:id/prices` mewajibkan header `Idempotency-Key` (`8–100` karakter alfanumerik/`_`/`-`). Pengiriman ulang kunci yang sama dengan payload identik mengembalikan hasil awal tanpa duplikasi; payload berbeda pada kunci yang sama mengembalikan `409 Conflict`.

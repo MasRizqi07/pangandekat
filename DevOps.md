@@ -1,108 +1,101 @@
 # DevSecOps, Cloud and Release Plan | PanganDekat
 
-**Version:** 1.0.0 | **Status:** Proposed deployment design; no resources provisioned
+> **Navigasi:** [README](README.md) · [Pilot Readiness Runbook](docs/runbooks/pilot-readiness.md) · [Architecture](Architecture.md) · [Security](Security.md) · [Testing](Testing.md)
 
-## 1. Cloud deployment
+**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** GitHub Actions CI & Local Restore Drill Active · Cloud Staging/Production Resources Not Yet Provisioned
 
-| Service | Provider choice | Role |
-|---|---|---|
-| Web | Vercel | Next.js deployments, previews |
-| API | Railway | NestJS container/service |
-| Worker | Railway (P1) | Optional background jobs |
-| Database | Supabase managed PostgreSQL | Persistent app data |
-| Identity | Supabase Auth | Account sign-in/token issuer |
-| Evidence | Supabase private Storage | Optional approved evidence |
-| Cache/queue | Managed Redis when justified | P1, BullMQ or selected equivalent |
-| Source control/CI | GitHub + Actions | PR and validation, release orchestration |
-| Monitoring | Sentry, platform metrics, health probe | Error and health visibility |
+> [!IMPORTANT]
+> Pipeline CI (`.github/workflows/ci.yml`) berjalan otomatis pada setiap `push` dan `pull_request` di Ubuntu + Node 24 + PostgreSQL 18. Infrastruktur cloud (Vercel, Railway, Supabase, Sentry) **belum diprovisioning** dan menunggu persetujuan biaya serta konfigurasi pemilik proyek.
 
-Check current provider capabilities, region availability, pool connection method, retention, backup, secret support and plan cost before provisioning. Choose colocated/nearby regions where available and measure Jakarta/Singapore or alternative latency. Provider-specific pricing is not estimated here as current quotes were not verified. Set monthly cost cap, budgets and alerts with owner.
+---
+
+## 1. Target Cloud Topology (Planned)
+
+| Layanan | Pilihan Provider | Peran | Status |
+|---|---|---|---|
+| **Web PWA** | Vercel | Deployment Next.js (`apps/web`), preview PR | Belum diprovisioning |
+| **REST API** | Railway | Layanan NestJS (`apps/api/dist/main.js`) | Belum diprovisioning |
+| **Worker (P1)** | Railway | Background jobs opsional (notifikasi/impor) | Ditunda hingga P1 |
+| **Database** | Supabase PostgreSQL | Data persisten aplikasi (sesi UTC + RLS) | Belum diprovisioning |
+| **Identity** | Supabase Auth | Login email OTP numerik & JWKS asimetris | Verifier offline teruji · Live belum |
+| **Object Storage** | Supabase Private Storage | Bukti laporan privat (bila `PD-026` diaktifkan) | Dinonaktifkan di P0 |
+| **Cache / Queue** | Managed Redis (P1) | Rate limiter multi-instance / BullMQ jika terukur | Ditunda sesuai `ADR-014` |
+| **Source & CI** | GitHub + GitHub Actions | Kontrol sumber & gerbang verifikasi otomatis | **Aktif** (`.github/workflows/ci.yml`) |
+| **Monitoring** | Sentry + health probes | Pelacakan galat teredaksi & ketersediaan | Belum diprovisioning |
+
+Sebelum provisioning, verifikasi harga terkini, pilihan wilayah terdekat (Jakarta/Singapura), kompatibilitas connection pooler dengan `-c timezone=UTC`, backup otomatis, dan tetapkan batas biaya bulanan bersama pemilik proyek.
+
+---
 
 ## 2. Environments
 
-| Env | Data | Access and purpose |
+| Lingkungan | Sumber Data | Tujuan & Batasan |
 |---|---|---|
-| Local | Fictional fixtures | Docker DB/service setup, no production credentials |
-| Test CI | Ephemeral DB/fixtures | deterministic migrations and tests |
-| Preview | Isolated non-production data | PR review; protected private actions |
-| Staging | Sanitized/fictional representative dataset | integration, migration, E2E, restore |
-| Production | Real consented data | protected deploy approvals, alerts, backups |
+| **Local** | Fixture sintetis (`LOCAL_DEMO=yes`) | Pengembangan lokal di loopback (`3410`/`3411`/`55434`); tanpa kredensial cloud |
+| **Test CI** | PostgreSQL 18 ephemeral + fixture sintetis | Verifikasi deterministik pada setiap PR/push |
+| **Preview** | Data non-produksi terisolasi | Tinjauan UI PR; dilarang berbagi DB produksi |
+| **Staging** | Dataset sintetis/tersanitasi representatif | Uji live Supabase Auth, migrasi, E2E, skala, dan restore drill |
+| **Production** | Data nyata berizin pilot | Membutuhkan persetujuan pemilik, backup teruji, dan monitoring aktif |
 
-Avoid preview sharing production DB. Provider auth projects/environments isolated; callback allowlists exact. If preview dynamic URLs necessary, approve secured staging auth flow instead of permissive wildcard. Production secrets protected environment and restricted maintainers. Never commit .env files; include .env.example with variable names only.
+---
 
-## 3. Configuration contract
+## 3. Active GitHub Actions CI Pipeline
 
-Required conceptual variables (exact naming reviewed during setup): NODE_ENV, PORT, DATABASE_URL, migration DATABASE_DIRECT_URL if required, AUTH_ISSUER, AUTH_AUDIENCE, AUTH_JWKS_URL or supported verification configuration, SUPABASE_URL, public anon key only if needed for browser auth, backend storage credentials when enabled, CORS_ALLOWED_ORIGINS, PUBLIC_WEB_URL, API_BASE_URL, rate limits, LOG_LEVEL, SENTRY_DSN configured securely, feature flags, freshness defaults. Validate on start, fail closed on missing critical values. Separate public and secret config. URL secrets redacted in logs. Verify pooler and direct migration connection requirements before production.
+Definisi aktual di `.github/workflows/ci.yml` (Node 24, `pnpm@12.8.1`, service `postgres:18`, timeout 20 menit):
 
-## 4. Local development and container policy
+```mermaid
+flowchart LR
+    C1["Checkout + Node 24\n+ pnpm 12.8.1\n+ Frozen Install"] --> C2["check:workspace\n+ lint + format:check"]
+    C2 --> C3["typecheck + unit test (11)\n+ build"]
+    C3 --> C4["Isolated DB pd_pilot_test_1\nMigrate + test:pilot (13,408 rows)"]
+    C4 --> C5["Demo DB Migrate + Seed\n+ Start Server + /health/ready"]
+    C5 --> C6["test:integration\n+ E2E Chromium (17)\n+ E2E WebKit (17)"]
+```
 
-- pnpm lockfile pinned, supported runtime version fixed after checking dependencies.
-- Docker Compose local PostgreSQL; API may run container or dev process; web via dev server.
-- DB migration and seed commands explicit. Seed only test/local fictional data.
-- API container multi-stage build, minimal runtime permissions, non-root where practical, health endpoint and graceful shutdown. Never embed secrets in image.
-- Typed config and reproducible onboarding README; record setup commands and known prerequisites after implementation.
-- Docker/PaaS build cache used carefully; no exposing credential in build args.
+- Tidak ada penekanan exit code; kegagalan di tahap mana pun langsung menggagalkan job.
+- `DEMO_KEY` dibuat acak secara *ephemeral* per eksekusi (`openssl rand -hex 48`).
 
-## 5. Git workflow
+---
 
-Main protected. Small feature/fix branches, conventional commit messages; PRs link requirement/task IDs, tests, migration risk, screenshots (redacted), rollback notes. No direct production changes without owner approval. A solo project may self-review with checklists plus independent review when available; protection still enforces CI. Avoid giant audit-only PRs; deliver vertical slice then refine.
+## 4. Configuration Contract (Staging / Non-Demo)
 
-## 6. CI pipeline
+Lihat rincian operasional di [docs/runbooks/pilot-readiness.md](docs/runbooks/pilot-readiness.md).
 
-PR:
-1. Checkout and pinned runtime/package manager, frozen install.
-2. Lint/format/typecheck.
-3. Unit tests, isolated PostgreSQL migrations and integration tests.
-4. OpenAPI drift/contract checks and security/secret/dependency review.
-5. Web/API build.
-6. Deploy preview/staging with non-production credentials.
-7. Playwright core journeys and smoke health; publish safe logs/test artifacts.
+### Variabel API (`apps/api`)
+- `DATABASE_URL`: koneksi PostgreSQL peran aplikasi terbatas (harus mendukung `timezone=UTC`).
+- `AUTH_ISSUER`: origin HTTPS kanonik Supabase + `/auth/v1` (tanpa trailing slash).
+- `PORT`, `NODE_ENV=production`.
+- `BIND_PUBLIC=yes` hanya di belakang ingress/reverse proxy berizin.
+- **Wajib dihapus / tidak disetel:** `LOCAL_DEMO` dan `DEMO_KEY`.
 
-Main/release:
-1. Require passed PR checks and approved merge; use exact commit.
-2. Generate release candidate and migration review.
-3. Deploy to staging, verify smoke, data integrity, E2E and current provider readiness.
-4. Owner approves production environment, verify backup/recovery path and rollback compatibility.
-5. Run production migration once using appropriate role/lock and safe sequence. Avoid concurrent migration runners.
-6. Deploy backwards-compatible API/web; feature flags off until dependencies ready.
-7. Health, synthetic smoke, version/build info, review error rate and latency.
-8. Publish changelog with commit and operator; observe post-release window.
+### Variabel Web (`apps/web`)
+- `API_BASE_URL`: origin HTTPS API saja (divalidasi ketat di `apps/web/next.config.mjs`).
+- `NEXT_PUBLIC_SUPABASE_URL` & `NEXT_PUBLIC_SUPABASE_ANON_KEY`: hanya kunci publik klien.
+- **Dilarang keras** menaruh `DATABASE_URL` atau kunci *service role* di variabel publik web.
 
-Suggested scripts match Testing.md. Do not create CI that always succeeds via suppressed exit code. No secret in log; artifacts redacted and access controlled. Provider deployment auto-trigger must not bypass production checks; choose controlled promotion.
+---
 
-## 7. Deployment sequence and rollback
+## 5. Deployment Sequence & Rollback
 
-Backward-compatible schema migration first only after review, then API, then compatible web, smoke. For breaking changes use expand/contract with dual-read/write only when truly necessary; contract later approved. If deployment fails, stop, inspect request IDs/metrics, rollback previous compatible app deployments. DB rollback not automatic; preserve data, use planned corrective migration or restore with explicit approval and loss assessment. Never reset production database.
+1. Pastikan CI pada commit kandidat hijau dan migrasi SQL telah ditinjau (pola *expand/contract* untuk perubahan besar).
+2. Verifikasi backup terbaru sebelum menjalankan `pnpm db:migrate` dengan peran migrasi terpisah (jangan jalankan migrasi paralel).
+3. Deploy API (`node apps/api/dist/main.js`), verifikasi `GET /api/v1/health/live` dan `GET /api/v1/health/ready` secara terpisah.
+4. Deploy Web (`apps/web`), pastikan nol permintaan mengarah ke `localhost`, lalu jalankan smoke test publik & terautentikasi.
+5. **Rollback:** kembalikan deployment aplikasi ke commit terverifikasi sebelumnya hanya jika kompatibel dengan skema database. Database **tidak pernah** di-reset di staging/produksi; gunakan migrasi korektif atau pemulihan terisolasi dengan persetujuan pemilik. Bila terjadi regresi penanganan jam UTC, hentikan publikasi dan perbandingan harga sampai `verifyClock()` lolos.
 
-Postdeploy smoke: web public page, read current prices, comparison fixture, authenticated protected route test account, merchant permission check through safe non-destructive read, moderation only against staging test data unless production test explicitly authorized. Health endpoints minimal. Verify actual deployment ID/commit.
+---
 
-## 8. Monitoring and alerting
+## 6. Monitoring, Alerting & Disaster Recovery
 
-| Signal | Initial candidate trigger | Response |
+| Sinyal | Ambang Pemicu Awal (Kandidat) | Tindakan |
 |---|---|---|
-| Availability | Consecutive synthetic failure / monthly SLO risk | Investigate provider, rollback/incident |
-| API latency | p95 >700ms public reads sustained in pilot traffic | Inspect query plan/load, profile |
-| Error rate | 5xx >2% sustained 5 min, minimum sample threshold | Alert operator, triage by route |
-| DB | Connections close to pool limit, storage trend, slow queries | Tune pool/query; scale only measured |
-| Data freshness | Majority not fresh within configured window | Steward outreach, mark data stale |
-| Moderation backlog | Oldest pending exceeds agreed pilot review period | Assign moderator, pause expansion |
-| Coverage | <70% complete comparison coverage over enough requests | Diagnose commodity/merchant gaps |
-| Queue (P1) | Dead-letter/retry backlog | Inspect worker/source, idempotent replay |
-| Security | Anomalous access/repeated denied/private upload | Review, contain, audit |
-| Spend | Configured threshold/exceeding budget | Owner review, remove nonessential resources |
+| **Availability** | Kegagalan probe kesehatan berturut-turut / risiko SLO 99,5% | Investigasi provider, evaluasi rollback |
+| **API Latency** | p95 baca publik >700 ms berkelanjutan | Periksa query plan, indeks, dan koneksi DB |
+| **Error Rate** | 5xx >2% selama 5 menit (dengan sampel memadai) | Triage berdasarkan template rute & `requestId` |
+| **Database** | Koneksi mendekati batas pool / pertumbuhan storage tak wajar | Tuning pool & kueri sebelum upgrade paket |
+| **Data Freshness** | Mayoritas harga aktif >48 jam | Koordinasi steward/pedagang, tampilkan label stale |
+| **Comparison Coverage** | <70% permintaan valid memiliki opsi lengkap | Diagnosis item/pedagang yang kosong |
+| **Security & Spend** | Lonjakan penolakan akses (`401`/`403`/`429`) atau ambang biaya | Tinjau log teredaksi, lakukan isolasi atau pangkas sumber daya |
 
-Thresholds are proposed and must be adjusted with actual baseline. Never expose PII in alerts. Logs structured with correlation request ID, no tokens or evidence. Use minimum operational dashboard: uptime, error, latency, DB, data freshness, coverage, report queue. SLO 99.5% monthly target; error budget ~0.5% measured time, not guarantee.
-
-## 9. Backup and disaster recovery
-
-Initial desired RPO <=24h and RTO <=4h subject to selected service's backup and restore capabilities. Before real-user release configure backup schedule/retention and access, run restore into isolated DB, confirm representative app reads/constraints/roles and restore time. If provider lacks needed restore features, choose approved alternative or revise SLO explicitly. Do not claim provider automatic backup is tested until restore evidence exists.
-
-Recovery steps: contain writes if needed, identify last trustworthy backup, define recovery scope and data loss with owner, restore to isolated resource, validate, switch only after approval, monitor, record timeline. Preserve logs and communicate incident appropriately.
-
-## 10. Infrastructure evolution
-
-P0 single API and managed DB; introduce Redis only after measured cache need/rate-limiter shared store or job workload. Worker separate on P1 if jobs need independent lifecycle. PostgreSQL indexes and pool efficiency before read replicas. Object storage enabled only with private policy verified. No Kubernetes, service mesh or message broker until explicit ADR and workload need.
-
-## 11. Release readiness checklist
-
-Production configuration checked, scoped roles, no secrets in source/client, HTTPS/CORS, migration review, CI raw outputs, staging access and E2E, backup restore, rollback owner, alert paths, privacy notice and pilot consent, cost cap. Critical security/test findings resolved. Mark incomplete gates NOT VERIFIED and do not call production-ready.
+- **Target pemulihan awal:** `RPO <= 24 jam`, `RTO <= 4 jam` (bergantung pada kapabilitas paket provider yang dipilih).
+- **Bukti lokal saat ini:** `./scripts/restore-local.ps1` telah teruji di Windows (restore `854 ms`, 8 agregat cocok). Latihan restore pada database cloud staging wajib dijalankan dan dicatat sebelum pilot (`PD-032`).
