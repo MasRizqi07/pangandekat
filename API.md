@@ -14,7 +14,7 @@
 - **Base Path:** `/api/v1` (UTF-8 JSON, HTTPS wajib pada deployment hosted).
 - **Tipe Data Ketat:** ID memakai UUID lowercase, stempel waktu dalam RFC3339 UTC, nominal uang IDR dan kuantitas dasar diserialisasi sebagai **string integer** (`BigInt` -> `string`) untuk mencegah kehilangan presisi di JSON.
 - **Validasi Input:** seluruh body dan query divalidasi dengan `zod` (`z.strictObject`), sehingga field tidak dikenal otomatis ditolak (`422`). Ukuran payload JSON dibatasi maksimal **64 KiB**.
-- **Paginasi Kursor:** `?limit=20&cursor=<uuid>` (`limit` default 20, maksimum 100) dengan urutan deterministik.
+- Paginasi memakai `?limit=20&cursor=<uuid>`. Batas maksimum 100. Nilai awal 20, kecuali riwayat toko, laporan sendiri, audit dan keanggotaan yang memakai 100. Kirim `meta.nextCursor` dengan filter dan identitas yang sama sampai nilainya `null`. Kursor di luar cakupan menghasilkan HTTP 400.
 - **Header & Logging:** setiap respons menyertakan `X-Request-ID`, `Cache-Control: private, no-store`, dan header `helmet()`. Log terstruktur mencatat `requestId`, `method`, template `path`, `status`, dan `ms` tanpa token atau PII.
 - **Unggah Bukti:** endpoint unggah bukti (`POST /price-reports/:id/evidence-upload`) **dinonaktifkan secara eksplisit di P0** sesuai `PD-026` hingga mekanisme storage privat dan pemindaian konten terverifikasi.
 
@@ -54,7 +54,7 @@ Seluruh rute berikut dilindungi oleh `Guard` (`Authorization: Bearer <token>`) d
 | `PUT /shopping-lists/:id/budget` | Owner | Mengatur `budgetIdr` positif atau menghapusnya (`null`) |
 | `DELETE /shopping-lists/:id` | Owner | Mengarsipkan daftar (`archived = true`), mengembalikan `204 No Content` |
 | `POST /price-reports` | Auth | Mengirim laporan harga `PENDING`; wajib header `Idempotency-Key` (`^[a-zA-Z0-9_-]{8,100}$`) |
-| `GET /price-reports/mine` | Auth | Riwayat status laporan yang dikirim pengguna sendiri (maks 100 terbaru) |
+| `GET /price-reports/mine` | Auth | Riwayat laporan sendiri, per halaman menurut waktu pembuatan dan ID |
 | `GET /price-reports/:id` | Owner / Mod / Admin | Detail laporan (pengguna biasa hanya boleh membaca miliknya) |
 | `PATCH /merchants/:id/prices` | Active Merchant Member | Menambah observasi baru *append-only* (`sourceKind: MERCHANT`); wajib `Idempotency-Key` |
 | `GET /merchants/:id/price-history` | Active Merchant Member | Riwayat observasi non-withdrawn khusus toko tempat pengguna menjadi anggota aktif |
@@ -62,8 +62,8 @@ Seluruh rute berikut dilindungi oleh `Guard` (`Authorization: Bearer <token>`) d
 | `POST /admin/reports/:id/approve` | Moderator / Admin | Persetujuan atomik + publikasi `Price` (`COMMUNITY`) + audit; tolak `403` untuk *self-approval*, `409` jika sudah diproses |
 | `POST /admin/reports/:id/reject` | Moderator / Admin | Penolakan laporan `PENDING` dengan `reason` wajib (3–400 karakter) + audit |
 | `POST /admin/observations/:id/withdraw` | Admin | Penarikan observasi aktif dengan `reason` wajib + audit |
-| `GET /admin/audit` | Moderator / Admin | 100 catatan audit terbaru |
-| `GET /admin/memberships` | Admin | Daftar keanggotaan pedagang seluruh toko |
+| `GET /admin/audit` | Moderator / Admin | Riwayat per halaman menurut waktu pembuatan dan ID menurun |
+| `GET /admin/memberships` | Admin | Daftar anggota seluruh toko menurut ID naik. Klien lama yang membaca satu respons perlu mengikuti kursor setelah 100 entri |
 | `POST /admin/merchants/:id/memberships` | Admin | Menetapkan atau mengaktifkan kembali keanggotaan pedagang (`userId`) + audit |
 | `PATCH /admin/memberships/:id` | Admin | Mengaktifkan atau mencabut (`active: boolean`) keanggotaan pedagang + audit |
 | `POST /admin/commodities` | Admin | Menambah entri katalog (`name`, `category`, `unit: g | ml`) + audit |

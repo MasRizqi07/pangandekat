@@ -105,6 +105,7 @@ test("admin quality, audit and catalogue", async ({ page }) => {
   await expect(page.getByText(/Pasangan bahan dan toko/)).toBeVisible();
   await page.getByText("Riwayat audit").click();
   await expect(page.getByText(/REJECTED/).first()).toBeVisible();
+  await page.getByRole("link", { name: "Katalog dan wilayah" }).click();
   await expect(page.getByText("Tambah bahan", { exact: true })).toBeVisible();
 });
 test("mobile coverage switch and missing price", async ({ page }) => {

@@ -228,6 +228,14 @@ test("isolated demo: public comparison, authentication, ownership, membership an
     key,
   );
   await call("price-reports/" + pending.id, other, undefined, "GET", 404);
+  await call(
+    "price-reports/mine?cursor=" + pending.id,
+    other,
+    undefined,
+    "GET",
+    400,
+  );
+  await call("price-reports/mine?limit=101", user, undefined, "GET", 422);
   const history = () =>
     call(
       "prices/history?regionId=" +
@@ -268,17 +276,57 @@ test("cursor pagination preserves order and rejects unrelated anchors", async ()
   const regionId = (await call("regions")).find(
     (r) => r.name === "Surabaya",
   ).id;
-  const variantId = (await call("commodities"))[0].id;
+  const rice = (await call("commodities?limit=100")).find(
+    (product) => product.name === "Beras Medium",
+  );
+  assert.ok(rice, "Seeded rice with historical prices");
+  const variantId = rice.id;
   const mod = (await call("demo", null, { name: "Moderator" })).token;
+  const user = (await call("demo", null, { name: "Pengguna" })).token;
+  const seller = (await call("demo", null, { name: "Pedagang" })).token;
+  const admin = (await call("demo", null, { name: "Admin" })).token;
+  const shop = (await call("me", seller)).members[0].merchant.id;
   for (const path of [
+    "price-reports/mine?",
+    "merchants/" + shop + "/price-history?",
+    "admin/memberships?",
+    "admin/audit?",
     "commodities?",
     "merchants?regionId=" + regionId + "&",
     "prices?regionId=" + regionId + "&",
     "prices/history?regionId=" + regionId + "&variantId=" + variantId + "&",
     "admin/reports?status=REJECTED&",
   ]) {
-    const token = path.startsWith("admin") ? mod : null;
-    const expected = await call(path + "limit=100", token);
+    const token = path.startsWith("admin/memberships")
+      ? admin
+      : path.startsWith("admin")
+        ? mod
+        : path.startsWith("price-reports")
+          ? user
+          : path.includes("price-history")
+            ? seller
+            : null;
+    const expected = [];
+    const seen = new Set();
+    let after = "";
+    do {
+      const r = await fetch(
+        url + path + "limit=100" + (after ? "&cursor=" + after : ""),
+        { headers: token ? { Authorization: "Bearer " + token } : {} },
+      );
+      assert.equal(r.status, 200, path);
+      const { data, meta } = await r.json();
+      for (const row of data) {
+        assert.ok(!seen.has(row.id), path);
+        seen.add(row.id);
+      }
+      expected.push(...data);
+      after = meta.nextCursor;
+      if (after) {
+        assert.equal(data.length, 100, path);
+        assert.equal(after, data.at(-1).id);
+      }
+    } while (after);
     assert.ok(expected.length >= 2, path);
     let cursor = "";
     const ids = [];

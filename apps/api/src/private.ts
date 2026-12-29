@@ -23,6 +23,10 @@ import { found, page, paging, windowArgs } from "./common/http";
 import { display } from "./public";
 import type { Prisma } from "./generated/client";
 const title = z.string().trim().min(2).max(80);
+const historyWindow = z.strictObject({
+  ...paging,
+  limit: paging.limit.default(100),
+});
 const basket = z.strictObject({ title, items, budgetIdr: positive.nullish() });
 const reason = z.strictObject({ reason: z.string().trim().min(3).max(400) });
 const price = z.strictObject({
@@ -199,13 +203,20 @@ export class PrivateApi {
       return row;
     });
   }
-  @Get("price-reports/mine") mine(@Req() r: Session) {
-    return db.report.findMany({
-      where: { userId: r.user.id },
-      include: { merchant: true, variant: true },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 100,
-    });
+  @Get("price-reports/mine") async mine(
+    @Req() r: Session,
+    @Query() q: unknown,
+  ) {
+    const query = historyWindow.parse(q);
+    return page(
+      await db.report.findMany({
+        ...windowArgs(query),
+        where: { userId: r.user.id },
+        include: { merchant: true, variant: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+      query,
+    );
   }
   @Get("price-reports/:id") async one(
     @Req() r: Session,
@@ -250,24 +261,29 @@ export class PrivateApi {
   @Get("merchants/:id/price-history") async history(
     @Req() r: Session,
     @Param("id") id: string,
+    @Query() q: unknown,
   ) {
     await member(db, r.user.id, uuid.parse(id));
-    return (
-      await db.price.findMany({
-        where: {
-          merchantId: id,
-          withdrawn: null,
-          sourceKind: demo ? undefined : { not: "SYNTHETIC" },
-        },
-        include: { merchant: true, variant: true },
-        orderBy: [
-          { observedAt: "desc" },
-          { createdAt: "desc" },
-          { id: "desc" },
-        ],
-        take: 100,
-      })
-    ).map(display);
+    const query = historyWindow.parse(q);
+    return page(
+      (
+        await db.price.findMany({
+          ...windowArgs(query),
+          where: {
+            merchantId: id,
+            withdrawn: null,
+            sourceKind: demo ? undefined : { not: "SYNTHETIC" },
+          },
+          include: { merchant: true, variant: true },
+          orderBy: [
+            { observedAt: "desc" },
+            { createdAt: "desc" },
+            { id: "desc" },
+          ],
+        })
+      ).map(display),
+      query,
+    );
   }
   @Get("admin/reports") async queue(@Req() r: Session, @Query() q: unknown) {
     admin(r, true);
@@ -352,13 +368,31 @@ export class PrivateApi {
       return audit(t, actor, "WITHDRAW", id, why);
     });
   }
-  @Get("admin/audit") logs(@Req() r: Session) {
+  @Get("admin/audit") async logs(@Req() r: Session, @Query() q: unknown) {
     admin(r, true);
-    return db.audit.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+    const query = historyWindow.parse(q);
+    return page(
+      await db.audit.findMany({
+        ...windowArgs(query),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+      query,
+    );
   }
-  @Get("admin/memberships") members(@Req() r: Session) {
+  @Get("admin/memberships") async members(
+    @Req() r: Session,
+    @Query() q: unknown,
+  ) {
     admin(r);
-    return db.member.findMany({ include: { merchant: true } });
+    const query = historyWindow.parse(q);
+    return page(
+      await db.member.findMany({
+        ...windowArgs(query),
+        orderBy: { id: "asc" },
+        include: { merchant: true },
+      }),
+      query,
+    );
   }
   @Post("admin/merchants/:id/memberships") assign(
     @Req() r: Session,

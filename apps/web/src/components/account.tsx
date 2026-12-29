@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ShopPrices } from "./shop-prices";
+import { Records } from "./records";
 import {
   UserRound,
   Store,
@@ -55,21 +57,26 @@ export function Account({
     mod = admin || user?.role === "MODERATOR",
     seller = path.startsWith("/merchant"),
     review = path.startsWith("/admin"),
+    access = path === "/admin/pedagang",
+    catalogAdmin = path === "/admin/katalog",
+    queue = path === "/admin" || path === "/admin/laporan",
     history = path === "/merchant/riwayat";
   const [reports, rows] = useState<ReportRow[]>([]),
     [lists, store] = useState<List[]>([]),
-    [members, group] = useState<Member[]>([]),
-    [logs, audit] = useState<Log[]>([]),
-    [prices, pricesFor] = useState<Price[]>([]);
+    [members, group] = useState<Member[]>([]);
   const assigned = new Set(user?.members.map((m) => m.merchant.id));
   const allowedShops = seller ? shops.filter((s) => assigned.has(s.id)) : shops;
+  const params = useSearchParams();
+  const requestedShop = seller ? params.get("toko") : null;
+  const requestedProduct =
+    path === "/merchant/harga" ? params.get("bahan") : null;
   const lastSubmission = useRef<{ payload: string; key: string } | null>(null);
-  const [selected, choose] = useState(""),
+  const [selected, choose] = useState(requestedShop || ""),
     merchant =
       allowedShops.find((s) => s.id === selected)?.id ??
       allowedShops[0]?.id ??
       "",
-    [variant, select] = useState(products[0]?.id || ""),
+    [variant, select] = useState(requestedProduct || products[0]?.id || ""),
     [status, filter] = useState("PENDING"),
     [version, refresh] = useState(0),
     [error, fail] = useState(""),
@@ -97,7 +104,7 @@ export function Account({
     async function load() {
       setReady(false);
       fail("");
-      if (review && mod) {
+      if (queue && mod) {
         const data = await api<ReportRow[]>(
           "admin/reports?limit=100&status=" + status,
           "GET",
@@ -105,43 +112,34 @@ export function Account({
           undefined,
           true,
         );
-        const [log, m] = await Promise.all([
-          api<Log[]>("admin/audit"),
-          admin ? api<Member[]>("admin/memberships") : [],
-        ]);
-        if (live) {
-          rows(data);
-          audit(log);
-          group(m);
-        }
-      } else if (seller && !merchant) {
-        if (live) pricesFor([]);
-      } else if (seller && merchant) {
-        const data = await api<Price[]>(
-          "merchants/" + merchant + "/price-history",
+        if (live) rows(data);
+      } else if (access && admin) {
+        const data = await api<Member[]>(
+          "admin/memberships?limit=100",
+          "GET",
+          undefined,
+          undefined,
+          true,
         );
-        if (live) pricesFor(data);
-      } else {
-        const [data, own] = await Promise.all([
-          api<List[]>(
-            "shopping-lists?limit=100",
-            "GET",
-            undefined,
-            undefined,
-            true,
-          ),
-          api<ReportRow[]>(
-            "price-reports/mine",
-            "GET",
-            undefined,
-            undefined,
-            true,
-          ),
-        ]);
-        if (live) {
-          store(data);
-          rows(own);
-        }
+        if (live) group(data);
+      } else if (path === "/akun/laporan") {
+        const own = await api<ReportRow[]>(
+          "price-reports/mine",
+          "GET",
+          undefined,
+          undefined,
+          true,
+        );
+        if (live) rows(own);
+      } else if (!seller && !review) {
+        const data = await api<List[]>(
+          "shopping-lists?limit=100",
+          "GET",
+          undefined,
+          undefined,
+          true,
+        );
+        if (live) store(data);
       }
       if (live) setReady(true);
     }
@@ -151,7 +149,7 @@ export function Account({
     return () => {
       live = false;
     };
-  }, [version, user, review, admin, mod, status, merchant, seller]);
+  }, [version, user, review, admin, mod, status, path, queue, access, seller]);
   if (!user)
     return (
       <section className="narrow box login">
@@ -271,10 +269,25 @@ export function Account({
         )}
       </section>
     );
-  if ((review && !mod) || (seller && !user.members.length))
+  if (
+    (review && !mod) ||
+    ((access || catalogAdmin) && !admin) ||
+    (seller && !user.members.length)
+  )
     return (
       <section className="box">
         <h1>Akses ditolak</h1> <Link href="/akun">Kembali ke akun</Link>
+      </section>
+    );
+  if (
+    (requestedShop && !allowedShops.some((s) => s.id === requestedShop)) ||
+    (requestedProduct && !products.some((p) => p.id === requestedProduct))
+  )
+    return (
+      <section className="box">
+        <h1>Pilihan tidak tersedia</h1>
+        <p>Periksa wilayah, toko, dan bahan sebelum memperbarui harga.</p>
+        <Link href="/merchant">Kembali ke portal pedagang</Link>
       </section>
     );
   if (seller && !merchant)
@@ -349,11 +362,22 @@ export function Account({
         ["/akun/laporan", "Laporan saya"],
         ...(user.members.length ? [["/merchant", "Portal pedagang"]] : []),
         ...(mod ? [["/admin", "Moderasi"]] : []),
+        ...(mod ? [["/admin/laporan", "Antrean laporan"]] : []),
+        ...(admin
+          ? [
+              ["/admin/katalog", "Katalog dan wilayah"],
+              ["/admin/pedagang", "Akses toko"],
+            ]
+          : []),
       ].map(([href, text]) => (
         <Link
           key={href}
           href={href}
-          aria-current={path === href ? "page" : undefined}
+          aria-current={
+            path === href || (seller && href === "/merchant")
+              ? "page"
+              : undefined
+          }
         >
           {text}
         </Link>
@@ -423,29 +447,40 @@ export function Account({
       {links}
       <div>
         {error && <button onClick={update}>{error} Coba lagi</button>}
-        {!ready && !error && <p>Memuat akun…</p>}
+        {!ready && !error && <p role="status">Memuat akun…</p>}
         {review ? (
           <>
-            <h1>Moderasi laporan</h1>
-            {admin && (
-              <div className="jump">
-                <a href="#access">Akses toko</a>
-                <a href="#catalog">Katalog</a>
-                <a href="#audit">Audit</a>
-              </div>
-            )}
-            <label>
-              Status
-              <select value={status} onChange={(e) => filter(e.target.value)}>
-                <option value="PENDING">Menunggu</option>
-                <option value="APPROVED">Disetujui</option>
-                <option value="REJECTED">Ditolak</option>
-              </select>
-            </label>
-            {ready && reportList}
-            {admin && (
+            <h1>
+              {access
+                ? "Kelola pedagang"
+                : catalogAdmin
+                  ? "Katalog dan wilayah"
+                  : path === "/admin/laporan"
+                    ? "Antrean laporan"
+                    : "Moderasi laporan"}
+            </h1>
+            {queue && (
               <>
-                <h2 id="access">Kelola pedagang</h2>
+                <label>
+                  Status
+                  <select
+                    value={status}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="PENDING">Menunggu</option>
+                    <option value="APPROVED">Disetujui</option>
+                    <option value="REJECTED">Ditolak</option>
+                  </select>
+                </label>
+                {ready && reportList}
+              </>
+            )}
+            {admin && access && (
+              <>
+                <p>
+                  Berikan akses untuk toko di {catalog.region.name}. Daftar di
+                  bawah mencakup semua wilayah.
+                </p>
                 {form(
                   "Berikan akses",
                   <>
@@ -462,24 +497,30 @@ export function Account({
                       v,
                     ),
                 )}
-                {members.map((m) => (
-                  <div className="row" key={m.id}>
-                    <div>
-                      {m.merchant.name}
-                      <small>{m.userId}</small>
+                {ready && !members.length && <p>Belum ada anggota toko.</p>}
+                {ready &&
+                  members.map((m) => (
+                    <div className="row" key={m.id}>
+                      <div>
+                        {m.merchant.name}
+                        <small>{m.userId}</small>
+                      </div>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          mutate("admin/memberships/" + m.id, "PATCH", {
+                            active: !m.active,
+                          })
+                        }
+                      >
+                        {m.active ? "Cabut akses" : "Aktifkan"}
+                      </button>
                     </div>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        mutate("admin/memberships/" + m.id, "PATCH", {
-                          active: !m.active,
-                        })
-                      }
-                    >
-                      {m.active ? "Cabut akses" : "Aktifkan"}
-                    </button>
-                  </div>
-                ))}
+                  ))}
+              </>
+            )}
+            {admin && (catalogAdmin || path === "/admin") && (
+              <>
                 <h2>Kualitas data · {catalog.region.name}</h2>
                 <div className="box">
                   <p>
@@ -494,7 +535,10 @@ export function Account({
                     {products.length * shops.length - catalog.prices.length}.
                   </p>
                 </div>
-                <h2 id="catalog">Katalog dan wilayah</h2>
+              </>
+            )}
+            {admin && catalogAdmin && (
+              <>
                 <div className="adminForms">
                   {form(
                     "Tambah bahan",
@@ -589,44 +633,67 @@ export function Account({
                 </details>
               </>
             )}
-            <details id="audit" className="box">
-              <summary>Riwayat audit</summary>
-              {ready && !logs.length && (
-                <p>Belum ada perubahan yang tercatat.</p>
-              )}
-              {logs.map((l) => (
-                <p key={l.id}>
-                  {l.action} · {stamp(l.createdAt)} · {l.target} {l.reason}
-                </p>
-              ))}
-            </details>
+            {path === "/admin" && (
+              <details id="audit" className="box">
+                <summary>Riwayat audit</summary>
+                <Records<Log>
+                  path="admin/audit"
+                  key={version}
+                  empty="Belum ada perubahan yang tercatat."
+                >
+                  {(l) => (
+                    <p key={l.id}>
+                      {l.action} · {stamp(l.createdAt)} · {l.target} {l.reason}
+                    </p>
+                  )}
+                </Records>
+              </details>
+            )}
           </>
         ) : seller || path === "/akun/laporan" ? (
           <>
-            <h1>{seller ? "Portal pedagang" : "Laporan saya"}</h1>
+            <h1>
+              {history
+                ? "Riwayat harga toko"
+                : path === "/merchant/harga"
+                  ? "Perbarui harga toko"
+                  : seller
+                    ? "Portal pedagang"
+                    : "Laporan saya"}
+            </h1>
             {seller && (
-              <Link href={history ? "/merchant/harga" : "/merchant/riwayat"}>
+              <Link
+                href={
+                  (history ? "/merchant/harga" : "/merchant/riwayat") +
+                  "?toko=" +
+                  merchant
+                }
+              >
                 {history ? "Perbarui harga" : "Riwayat harga"}
               </Link>
             )}
-            {history ? (
+            {path === "/merchant" ? (
               <>
                 {shopField}
-                {ready && !prices.length && (
-                  <p>
-                    Toko ini belum menerbitkan harga. Pilih Perbarui harga untuk
-                    memulai.
-                  </p>
-                )}
-                {ready &&
-                  prices.map((p) => (
+                <ShopPrices catalog={catalog} merchant={merchant} />
+              </>
+            ) : history ? (
+              <>
+                {shopField}
+                <Records<Price>
+                  key={merchant}
+                  path={"merchants/" + merchant + "/price-history"}
+                  empty="Toko ini belum menerbitkan harga. Pilih Perbarui harga untuk memulai."
+                >
+                  {(p) => (
                     <p className="box" key={p.id}>
                       {p.variantLabel} · {rp(p.priceIdr)} /{" "}
                       {p.packageQuantityBase} {p.baseUnit} ·{" "}
                       {source(p.sourceKind)} · {stamp(p.observedAt)}{" "}
                       {!isFresh(p) && "· Perlu pembaruan"}
                     </p>
-                  ))}
+                  )}
+                </Records>
               </>
             ) : (
               form(

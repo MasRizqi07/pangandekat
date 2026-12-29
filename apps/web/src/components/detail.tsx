@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Photo, type PickItem } from "./market";
 import {
   api,
+  compareUnitPrice,
   isFresh,
   rp,
   source,
@@ -125,9 +126,14 @@ export function Detail({
         <Link href="/harga">Kembali ke katalog</Link>
       </section>
     );
+  const now = Date.now();
   const rows = catalog.prices.filter((p) =>
     merchant ? p.merchantId === id : p.variantId === id,
   );
+  const fresh = rows.filter((p) => isFresh(p, now));
+  const stale = rows.filter((p) => !isFresh(p, now));
+  if (product) fresh.sort(compareUnitPrice);
+  else fresh.sort((a, b) => a.variantLabel.localeCompare(b.variantLabel, "id"));
   const has = items.some((i) => i.variantId === id);
   const valid = /^[1-9]\d{0,8}$/.test(quantity);
   return (
@@ -175,10 +181,29 @@ export function Detail({
         <div>
           <section className="box">
             <h2>Harga terakhir</h2>
-            {rows.length ? (
-              rows.map((p) => <PriceRow key={p.id} price={p} shop={merchant} />)
+            {fresh.length ? (
+              <>
+                <p className="priceGuide">
+                  {merchant
+                    ? fresh.length +
+                      " bahan dengan harga terkini, diurutkan menurut nama."
+                    : fresh.length +
+                      " toko dengan harga terkini. Urutan dari harga per satuan terendah, meski ukuran kemasannya berbeda."}
+                </p>
+                {fresh.map((p) => (
+                  <PriceRow key={p.id} price={p} shop={merchant} />
+                ))}
+              </>
             ) : (
-              <p>Belum ada harga di wilayah ini. Coba ganti wilayah.</p>
+              <p>Belum ada harga terkini. Coba ganti wilayah.</p>
+            )}
+            {stale.length > 0 && (
+              <>
+                <h3 className="oldPrices">Di luar perbandingan</h3>
+                {stale.map((p) => (
+                  <PriceRow key={p.id} price={p} shop={merchant} />
+                ))}
+              </>
             )}
           </section>
           {product && <History region={catalog.region.id} variant={id} />}

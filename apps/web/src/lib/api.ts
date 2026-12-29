@@ -166,6 +166,14 @@ export async function api<T = unknown>(
     );
   }
 }
+export async function readPage<T>(
+  path: string,
+  cursor?: string,
+): Promise<{ data: T[]; meta: { nextCursor: string | null } }> {
+  const query = new URLSearchParams({ limit: "20" });
+  if (cursor) query.set("cursor", cursor);
+  return request(path + (path.includes("?") ? "&" : "?") + query);
+}
 export const rp = (v: string | bigint | number | null) =>
   v === null ? "Belum tersedia" : "Rp" + BigInt(v).toLocaleString("id-ID");
 export const stamp = (v: string) =>
@@ -191,21 +199,33 @@ export function isFresh(p: Price, now = Date.now()) {
     p.freshness === "FRESH" && age >= 0 && age <= p.freshnessHours * 3600000
   );
 }
-export function priceIndex(prices: Price[]) {
+export function compareUnitPrice(a: Price, b: Price) {
+  const delta =
+    BigInt(a.priceIdr) * BigInt(b.packageQuantityBase) -
+    BigInt(b.priceIdr) * BigInt(a.packageQuantityBase);
+  return delta === 0n
+    ? Date.parse(b.observedAt) - Date.parse(a.observedAt) ||
+        a.merchantId.localeCompare(b.merchantId)
+    : delta < 0n
+      ? -1
+      : 1;
+}
+export function priceIndex(prices: Price[], now = Date.now()) {
   const best = new Map<string, Price>();
   const coverage = new Map<string, number>();
-  const now = Date.now();
+  const latest = new Map<string, number>();
+  const stores = new Map<string, number>();
   for (const p of prices) {
     if (!isFresh(p, now)) continue;
     coverage.set(p.merchantId, (coverage.get(p.merchantId) ?? 0) + 1);
+    stores.set(p.variantId, (stores.get(p.variantId) ?? 0) + 1);
+    latest.set(
+      p.variantId,
+      Math.max(latest.get(p.variantId) ?? 0, Date.parse(p.observedAt)),
+    );
     const old = best.get(p.variantId);
-    if (
-      !old ||
-      BigInt(p.priceIdr) * BigInt(old.packageQuantityBase) <
-        BigInt(old.priceIdr) * BigInt(p.packageQuantityBase)
-    )
-      best.set(p.variantId, p);
+    if (!old || compareUnitPrice(p, old) < 0) best.set(p.variantId, p);
   }
-  return { best, coverage };
+  return { best, coverage, latest, stores };
 }
 export type Run = (fn: () => Promise<void>, message?: string) => void;
