@@ -1,0 +1,18 @@
+name: pangandekat-demo
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: pangan_demo
+      POSTGRES_PASSWORD: ${PD_DEMO_PASSWORD:?Use scripts/docker-demo.ps1}
+    ports:
+      - "127.0.0.1:55434:5432"
+    volumes:
+      - demo-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pangan_demo -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  demo-data:
