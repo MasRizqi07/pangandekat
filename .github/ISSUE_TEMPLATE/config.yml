@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Kebijakan Keamanan (Laporkan Kerentanan Secara Privat)
+    url: https://github.com/MasRizqi07/pangandekat/blob/main/.github/SECURITY.md
+    about: Jangan laporkan celah keamanan melalui issue publik. Baca prosedur pelaporan aman di sini.
+  - name: Peta Dokumentasi Proyek
+    url: https://github.com/MasRizqi07/pangandekat/blob/main/README.md#peta-dokumentasi
+    about: Lihat spesifikasi produk, arsitektur, database, API, dan panduan setup lokal.

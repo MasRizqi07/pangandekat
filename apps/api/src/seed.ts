@@ -1,4 +1,4 @@
-import { db, demo, identity } from "./db";
+import { db, demo, identity, verifyClock } from "./db";
 const names = [
   "Beras Medium",
   "Cabai Merah Keriting",
@@ -34,6 +34,7 @@ const categories = [
 async function seed() {
   if (!demo || (await db.area.count()))
     throw Error("Only seed an empty local demo");
+  await verifyClock();
   await db.$transaction(async (t) => {
     for (const [i, role] of [
       "USER",

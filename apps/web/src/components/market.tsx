@@ -61,7 +61,7 @@ export function Market({
   const products = catalog?.products ?? [],
     prices = catalog?.prices ?? [],
     shops = catalog?.shops ?? [];
-  const { best, coverage } = priceIndex(prices);
+  const { best, coverage, latest, stores } = priceIndex(prices);
   const selected = new Set(items.map((i) => i.variantId));
   const categories = ["Semua", ...new Set(products.map((p) => p.category))];
   const results = products.filter(
@@ -74,11 +74,9 @@ export function Market({
   if (sort === "name")
     results.sort((a, b) => a.name.localeCompare(b.name, "id"));
   if (sort === "recent")
-    results.sort((a, b) =>
-      (best.get(b.id)?.observedAt || "").localeCompare(
-        best.get(a.id)?.observedAt || "",
-      ),
-    );
+    results.sort((a, b) => (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0));
+  if (sort === "coverage")
+    results.sort((a, b) => (stores.get(b.id) ?? 0) - (stores.get(a.id) ?? 0));
   const filtered =
     category !== "Semua" || q || unit || fresh || sort !== "default";
   function reset() {
@@ -119,8 +117,8 @@ export function Market({
               Belanja apa <em>hari ini?</em>
             </h1>
             <p>
-              Cek harga sekitar dan bandingkan biaya belanja dari satu toko ke
-              toko lain.
+              Cari bahan, susun daftar, lalu cek toko mana yang sesuai dengan
+              anggaran Anda.
             </p>
             {field}
           </div>
@@ -225,6 +223,9 @@ export function Market({
               <option value="default">Urutan katalog</option>
               <option value="name">Nama A sampai Z</option>
               <option value="recent">Terbaru per bahan</option>
+              <option value="coverage">
+                Toko terbanyak dengan harga terkini
+              </option>
             </select>
           </label>
           <label>
@@ -253,11 +254,21 @@ export function Market({
           </div>
         ) : (
           <>
-            {filtered && (
-              <p role="status">
-                {results.length} bahan cocok dengan pencarian Anda.
-              </p>
-            )}
+            <div className="boardSummary" role="status">
+              <span>
+                {filtered
+                  ? results.length + " bahan cocok dengan pencarian Anda."
+                  : best.size +
+                    " dari " +
+                    products.length +
+                    " bahan punya harga terkini."}
+              </span>
+              <span>
+                {sort === "recent"
+                  ? "Urutan mengikuti catatan terbaru di semua toko."
+                  : "Harga terendah per satuan dalam 48 jam terakhir."}
+              </span>
+            </div>
             <div className={list ? "grid rows" : "grid"}>
               {results.slice(0, home && !filtered ? 8 : undefined).map((p) => {
                 const price = best.get(p.id),
@@ -279,7 +290,8 @@ export function Market({
                             </small>
                             <small>
                               {source(price.sourceKind)} ·{" "}
-                              {stamp(price.observedAt)}
+                              {stamp(price.observedAt)} · {stores.get(p.id)}{" "}
+                              toko
                             </small>
                           </>
                         ) : (
@@ -313,7 +325,7 @@ export function Market({
               </div>
             ) : (
               <p className="note">
-                Harga terendah per satuan dari catatan 48 jam terakhir di{" "}
+                Jumlah toko menunjukkan cakupan harga terkini di{" "}
                 {catalog.region.name}. Periksa stok dan ukuran kemasan di toko.
               </p>
             )}

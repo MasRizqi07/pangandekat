@@ -37,7 +37,10 @@ export function Guide({ active, demo }: { active: string; demo: boolean }) {
             </li>
             <li>
               Pilih Bandingkan harga. Isi ongkos jika tahu biayanya. Masukkan
-              nol kalau perjalanan gratis.
+              nol kalau perjalanan gratis. Biarkan kosong jika belum tahu. Pilih
+              Saring sesuai anggaran untuk melihat peringkat toko yang biayanya
+              tidak melebihi anggaran. Toko dengan data kurang tetap terlihat di
+              luar peringkat.
             </li>
           </ol>
           <h2>Harga di toko berbeda?</h2>

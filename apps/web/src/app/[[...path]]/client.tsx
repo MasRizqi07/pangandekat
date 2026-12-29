@@ -188,7 +188,7 @@ export default function Page() {
             })
           : undefined,
       ]);
-      if (!live) return;
+      if (!live || (me && !sessionToken())) return;
       try {
         const stored = readBasket(data.products);
         setItems(stored.items);
@@ -249,7 +249,7 @@ export default function Page() {
                   remember("area", e.target.value);
                   setArea(e.target.value);
                   setCatalog(undefined);
-                  if (id || active === "admin" || active === "merchant")
+                  if (id && (active === "pedagang" || active === "harga"))
                     router.push("/");
                 }}
               >
@@ -323,7 +323,7 @@ export default function Page() {
               />
             ) : ["belanja", "bandingkan"].includes(active) ? (
               <Planner
-                key={catalog.region.id}
+                key={path + catalog.region.id + (user?.id || "")}
                 {...{ catalog, items, budget, save, run, user }}
                 comparing={active === "bandingkan"}
               />

@@ -33,6 +33,7 @@ export function Planner({
 }) {
   const [travel, cost] = useState<Record<string, string>>({}),
     [include, toggle] = useState(false),
+    [withinBudget, setWithinBudget] = useState(false),
     [result, set] = useState<Result>(),
     [error, fail] = useState(""),
     [retry, refresh] = useState(0),
@@ -95,7 +96,11 @@ export function Planner({
       live = false;
     };
   }, [user, retry]);
-  const product = (id: string) => catalog.products.find((p) => p.id === id);
+  const products = new Map(catalog.products.map((p) => [p.id, p]));
+  const quantities = new Map(
+    items.map((item) => [item.variantId, item.quantityBase]),
+  );
+  const product = (id: string) => products.get(id);
   if (!items.length)
     return (
       <section className="box narrow">
@@ -108,6 +113,32 @@ export function Planner({
       </section>
     );
   const first = result?.completeOptions[0];
+  const ranked =
+    result?.completeOptions.filter(
+      (o) => !include || o.totalEstimateIdr !== null,
+    ) ?? [];
+  const affordable = ranked.filter(
+    (o) => o.remainingIdr !== null && BigInt(o.remainingIdr) >= 0n,
+  );
+  const limited = Boolean(budget && withinBudget);
+  const groups = result
+    ? [
+        {
+          title: include ? "Lengkap dengan ongkos" : "Harga lengkap",
+          rows: limited ? affordable : ranked,
+        },
+        {
+          title: "Ongkos belum diketahui · tanpa peringkat",
+          rows: include
+            ? result.completeOptions.filter((o) => o.totalEstimateIdr === null)
+            : [],
+        },
+        {
+          title: "Belum lengkap · tanpa peringkat",
+          rows: result.partialOptions,
+        },
+      ]
+    : [];
   const change = (index: number, quantityBase: string) =>
     save(
       items.map((item, i) => (i === index ? { ...item, quantityBase } : item)),
@@ -343,6 +374,8 @@ export function Planner({
       </p>
       <details className="box">
         <summary>Ongkos perjalanan per toko (opsional)</summary>
+        <p>Isi 0 jika tidak ada ongkos. Kosongkan jika belum tahu biayanya.</p>
+        {!catalog.shops.length && <p>Belum ada toko di wilayah ini.</p>}
         {catalog.shops.map((s) => (
           <label key={s.id}>
             {s.name} (Rp)
@@ -373,83 +406,126 @@ export function Planner({
       ) : error ? (
         <button onClick={() => refresh((n) => n + 1)}>{error} Coba lagi</button>
       ) : !result ? (
-        "Menghitung…"
+        <p role="status">Menghitung biaya per toko…</p>
       ) : (
-        [result.completeOptions, result.partialOptions].map((rows, k) => (
-          <div className="offers" key={k}>
-            <h2>
-              {k ? "Belum lengkap · tanpa peringkat" : "Harga lengkap"} (
-              {rows.length})
-            </h2>
-            {!k && !rows.length && (
-              <p>Tidak ada toko dengan seluruh harga terkini.</p>
-            )}
-            {rows.map((o) => (
-              <article className="box" key={o.merchantId}>
-                <div className="row">
-                  <h3>
-                    <Link href={"/pedagang/" + o.merchantId}>
-                      {o.merchantName}
-                    </Link>
-                  </h3>
-                  <strong>
-                    {o.matchedCount}/{items.length} bahan
-                  </strong>
-                </div>
-                {o.goodsEstimateIdr && (
-                  <>
-                    <p>
-                      Barang {rp(o.goodsEstimateIdr)} · Ongkos{" "}
-                      {o.transportEstimateIdr === null
-                        ? "belum diketahui"
-                        : rp(o.transportEstimateIdr)}
-                    </p>
-                    <h3>
-                      {include ? "Total dengan ongkos" : "Estimasi barang"}{" "}
-                      {include && !o.totalEstimateIdr
-                        ? "belum dapat diurutkan"
-                        : rp(include ? o.totalEstimateIdr : o.goodsEstimateIdr)}
-                    </h3>
-                    {o.remainingIdr !== null && (
-                      <p
-                        className={
-                          BigInt(o.remainingIdr) < 0n ? "warn" : "good"
-                        }
-                      >
-                        {BigInt(o.remainingIdr) < 0n
-                          ? "Melebihi anggaran " + rp(-BigInt(o.remainingIdr))
-                          : "Sisa anggaran " + rp(o.remainingIdr)}
-                      </p>
-                    )}
-                  </>
+        <>
+          {budget && (
+            <div className="budgetReview">
+              <div role="status">
+                <strong>
+                  {affordable.length} dari {ranked.length} toko sesuai anggaran
+                </strong>
+                <small>
+                  {include
+                    ? "Hanya toko dengan harga lengkap dan ongkos yang diketahui."
+                    : "Berdasarkan harga lengkap sebelum ongkos perjalanan."}
+                </small>
+              </div>
+              <button
+                className="light"
+                aria-pressed={withinBudget}
+                onClick={() => setWithinBudget(!withinBudget)}
+              >
+                {withinBudget
+                  ? "Tampilkan semua peringkat"
+                  : "Saring sesuai anggaran"}
+              </button>
+            </div>
+          )}
+          {groups.map(({ rows, title }, k) =>
+            k === 1 && !rows.length ? null : (
+              <div className="offers" key={k}>
+                <h2>
+                  {title} ({rows.length})
+                </h2>
+                {k === 0 && !rows.length && (
+                  <p role="status">
+                    {limited && ranked.length
+                      ? "Semua estimasi melebihi anggaran. Ubah daftar atau tampilkan semua peringkat."
+                      : result.completeOptions.length
+                        ? "Isi ongkos perjalanan untuk membandingkan total biaya."
+                        : "Tidak ada toko dengan seluruh harga terkini."}
+                  </p>
                 )}
-                {o.items.map((i) => (
-                  <div className="row" key={i.variantId}>
-                    <div>
-                      {product(i.variantId)?.name} ·{" "}
-                      {
-                        items.find((j) => j.variantId === i.variantId)
-                          ?.quantityBase
-                      }{" "}
-                      {product(i.variantId)?.unit}
-                      <small>
-                        {i.observedAt && stamp(i.observedAt)}{" "}
-                        {i.sourceKind && source(i.sourceKind)}
-                      </small>
+                {k === 0 && rows.length > 0 && (
+                  <p className="ranking">
+                    Urutan dari{" "}
+                    {include
+                      ? "total biaya terendah, termasuk ongkos"
+                      : "estimasi barang terendah, sebelum ongkos"}
+                    .
+                  </p>
+                )}
+                {rows.map((o) => (
+                  <article className="box" key={o.merchantId}>
+                    <div className="row">
+                      <h3>
+                        <Link href={"/pedagang/" + o.merchantId}>
+                          {o.merchantName}
+                        </Link>
+                      </h3>
+                      <strong>
+                        {o.matchedCount}/{items.length} bahan
+                      </strong>
                     </div>
-                    <strong>
-                      {i.status === "MISSING"
-                        ? "Tidak ada harga"
-                        : i.status === "STALE"
-                          ? "Harga lama"
-                          : rp(i.lineEstimateIdr)}
-                    </strong>
-                  </div>
+                    {o.goodsEstimateIdr && (
+                      <>
+                        <p>
+                          Barang {rp(o.goodsEstimateIdr)} · Ongkos{" "}
+                          {o.transportEstimateIdr === null
+                            ? "belum diketahui"
+                            : rp(o.transportEstimateIdr)}
+                        </p>
+                        <h3>
+                          {include ? "Total dengan ongkos" : "Estimasi barang"}{" "}
+                          {include && !o.totalEstimateIdr
+                            ? "belum dapat diurutkan"
+                            : rp(
+                                include
+                                  ? o.totalEstimateIdr
+                                  : o.goodsEstimateIdr,
+                              )}
+                        </h3>
+                        {o.remainingIdr !== null && (
+                          <p
+                            className={
+                              BigInt(o.remainingIdr) < 0n ? "warn" : "good"
+                            }
+                          >
+                            {BigInt(o.remainingIdr) < 0n
+                              ? "Melebihi anggaran " +
+                                rp(-BigInt(o.remainingIdr))
+                              : "Sisa anggaran " + rp(o.remainingIdr)}
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {o.items.map((i) => (
+                      <div className="row" key={i.variantId}>
+                        <div>
+                          {product(i.variantId)?.name} ·{" "}
+                          {quantities.get(i.variantId)}{" "}
+                          {product(i.variantId)?.unit}
+                          <small>
+                            {i.observedAt && stamp(i.observedAt)}{" "}
+                            {i.sourceKind && source(i.sourceKind)}
+                          </small>
+                        </div>
+                        <strong>
+                          {i.status === "MISSING"
+                            ? "Tidak ada harga"
+                            : i.status === "STALE"
+                              ? "Harga lama"
+                              : rp(i.lineEstimateIdr)}
+                        </strong>
+                      </div>
+                    ))}
+                  </article>
                 ))}
-              </article>
-            ))}
-          </div>
-        ))
+              </div>
+            ),
+          )}
+        </>
       )}
       <p>
         Estimasi proporsional. Harga kemasan dan stok perlu dikonfirmasi di

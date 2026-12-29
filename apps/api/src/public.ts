@@ -11,8 +11,14 @@ import {
 import { z } from "zod";
 import { db, demo, personas } from "./db";
 import { login } from "./modules/auth/session";
-import { compare, comparison, fresh, uuid } from "./modules/shopping/compare";
-import { found, page, paging } from "./common/http";
+import {
+  compare,
+  comparison,
+  fresh,
+  freshnessHours,
+  uuid,
+} from "./modules/shopping/compare";
+import { found, page, paging, windowArgs } from "./common/http";
 import { Prisma, type Price } from "./generated/client";
 const filter = z.strictObject({
   ...paging,
@@ -34,17 +40,29 @@ const latest = (
   variantId?: string,
   merchantId?: string,
   scope?: string[],
+  window?: { cursor?: string; limit: number },
 ) => db.$queryRaw<Row[]>`
- SELECT DISTINCT ON (p."merchantId",p."variantId") p.*,
- json_build_object('name',s.name) AS merchant,
+ WITH current_prices AS (
+ SELECT p.*, json_build_object('name',s.name) AS merchant,
  json_build_object('name',v.name,'unit',v.unit) AS variant
- FROM "Price" p JOIN "Shop" s ON s.id=p."merchantId"
- JOIN "Product" v ON v.id=p."variantId"
- WHERE p.withdrawn IS NULL AND s.active AND s."areaId"=${regionId}::uuid
+ FROM "Shop" s CROSS JOIN "Product" v
+ CROSS JOIN LATERAL (
+   SELECT price.* FROM "Price" price
+   WHERE price."merchantId"=s.id AND price."variantId"=v.id
+     AND price.withdrawn IS NULL AND price."observedAt" <= CURRENT_TIMESTAMP
+     ${demo ? Prisma.empty : Prisma.sql`AND price."sourceKind" <> 'SYNTHETIC'`}
+   ORDER BY price."observedAt" DESC,price."createdAt" DESC,price.id DESC
+   LIMIT 1
+ ) p
+ WHERE s.active AND s."areaId"=${regionId}::uuid
  ${merchantId ? Prisma.sql`AND s.id=${merchantId}::uuid` : Prisma.empty}
  ${variantId ? Prisma.sql`AND v.id=${variantId}::uuid` : Prisma.empty}
  ${scope ? Prisma.sql`AND v.id=ANY(${scope}::uuid[])` : Prisma.empty}
- ORDER BY p."merchantId",p."variantId",p."observedAt" DESC,p."createdAt" DESC,p.id DESC`;
+ )
+ SELECT * FROM current_prices
+ ${window?.cursor ? Prisma.sql`WHERE ("merchantId","variantId") >= (SELECT "merchantId","variantId" FROM current_prices WHERE id=${window.cursor}::uuid)` : Prisma.empty}
+ ORDER BY "merchantId","variantId"
+ ${window ? Prisma.sql`LIMIT ${windowArgs(window).take}` : Prisma.empty}`;
 export function display(p: Row) {
   return {
     id: p.id,
@@ -58,7 +76,7 @@ export function display(p: Row) {
     packageQuantityBase: String(p.packageQuantityBase),
     baseUnit: p.variant.unit,
     sourceKind: p.sourceKind,
-    freshnessHours: 48,
+    freshnessHours,
     freshness: fresh(p.observedAt, Date.now()) ? "FRESH" : "STALE",
   };
 }
@@ -68,7 +86,7 @@ export class PublicApi {
     return { ok: true };
   }
   @Get("health/ready") async ready() {
-    await db.$queryRaw`SELECT 1`;
+    await db.$queryRaw`SELECT "id" FROM "Price" LIMIT 1`;
     return { ok: true };
   }
   @Get("config") config() {
@@ -90,6 +108,7 @@ export class PublicApi {
       .parse(query);
     return page(
       await db.product.findMany({
+        ...windowArgs(q),
         where: {
           category: q.category,
           name: { contains: q.search, mode: "insensitive" },
@@ -108,8 +127,9 @@ export class PublicApi {
     const q = z.strictObject({ ...paging, regionId: uuid }).parse(query);
     return page(
       await db.shop.findMany({
+        ...windowArgs(q),
         where: { areaId: q.regionId, active: true },
-        orderBy: { name: "asc" },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
       }),
       q,
     );
@@ -125,7 +145,9 @@ export class PublicApi {
   @Get("prices") async prices(@Query() query: unknown) {
     const q = filter.parse(query);
     return page(
-      (await latest(q.regionId, q.variantId, q.merchantId)).map(display),
+      (await latest(q.regionId, q.variantId, q.merchantId, undefined, q)).map(
+        display,
+      ),
       q,
     );
   }
@@ -144,11 +166,13 @@ export class PublicApi {
     return page(
       (
         await db.price.findMany({
+          ...windowArgs(q),
           where: {
             merchant: { areaId: q.regionId, active: true },
             variantId: q.variantId,
             merchantId: q.merchantId,
             withdrawn: null,
+            sourceKind: demo ? undefined : { not: "SYNTHETIC" },
             observedAt: { gte, lte },
           },
           include: { merchant: true, variant: true },
@@ -164,12 +188,15 @@ export class PublicApi {
       where: { active: true, areaId: q.regionId },
       take: 101,
     });
+    const candidates = new Set(shops.map((s) => s.id));
     if (
-      !shops.length ||
+      (!shops.length &&
+        !(await db.area.findUnique({
+          where: { id: q.regionId },
+          select: { id: true },
+        }))) ||
       shops.length > 100 ||
-      q.transportEstimates.some(
-        (c) => !shops.some((s) => s.id === c.merchantId),
-      ) ||
+      q.transportEstimates.some((c) => !candidates.has(c.merchantId)) ||
       (await db.product.count({
         where: { id: { in: q.items.map((i) => i.variantId) } },
       })) !== q.items.length

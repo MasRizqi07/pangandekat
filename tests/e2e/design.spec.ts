@@ -72,7 +72,10 @@ for (const dark of [false, true])
     );
     await page.getByLabel("Kategori bahan").selectOption("Protein");
     await expect(page.locator(".card")).toHaveCount(2);
-    await page.getByRole("button", { name: "Filter", exact: true }).click();
+    const filter = page.getByRole("button", { name: "Filter", exact: true });
+    await filter.click();
+    await filter.hover();
+    await inspect(page);
     await page.getByRole("combobox", { name: "Satuan" }).selectOption("ml");
     await expect(page.getByText(/Bahan tidak ditemukan/)).toBeVisible();
     await page.getByText("Hapus filter").click();
@@ -128,7 +131,13 @@ for (const dark of [false, true])
     await page
       .getByRole("combobox", { name: "Status" })
       .selectOption("REJECTED");
+    await page.getByRole("link", { name: "Akses toko" }).click();
+    await page.getByRole("heading", { name: "Kelola pedagang" }).waitFor();
+    await inspect(page);
+    await reflow(page);
+    await page.getByRole("link", { name: "Katalog dan wilayah" }).click();
     await page.getByText("Tarik harga").click();
+    await inspect(page);
     await reflow(page);
     await page.getByText("Bantuan", { exact: true }).click();
     await expect(page.getByText("Merencanakan belanja")).toBeVisible();
@@ -154,7 +163,7 @@ test("keyboard controls and service retry", async ({ page }) => {
   await page.route(
     "**/api/v1/prices?*",
     (r) => r.fulfill({ status: 503, json: {} }),
-    { times: 1 },
+    { times: 2 },
   );
   await page.reload();
   await page.getByText("Coba lagi", { exact: true }).click();

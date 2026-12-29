@@ -5,7 +5,13 @@ export const supabase =
     ? createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        { auth: { persistSession: false } },
+        {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        },
       )
     : null;
 export type Entry = { id: string; name: string };
@@ -21,6 +27,7 @@ export type Price = {
   baseUnit: string;
   observedAt: string;
   freshness: string;
+  freshnessHours: number;
   sourceKind: string;
 };
 export type Item = { variantId: string; quantityBase: string };
@@ -81,6 +88,53 @@ export type Catalog = {
   region: Entry;
   config: Config;
 };
+async function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  key?: string,
+  token = sessionToken(),
+) {
+  const signal = AbortSignal.timeout(12000);
+  const send = () =>
+    fetch("/api/v1/" + path, {
+      method,
+      cache: "no-store",
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: JSON.stringify(body),
+      signal,
+    }).catch(() => null);
+  let res = await send();
+  // A proxy can lose its upstream socket between page loads. Replay only
+  // reads, once, within the original deadline and the same tab session.
+  if (
+    method === "GET" &&
+    !signal.aborted &&
+    (!res || [500, 502, 503, 504].includes(res.status)) &&
+    !res?.headers.has("retry-after")
+  ) {
+    await res?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    if (sessionToken() !== token)
+      throw Error("Sesi berubah. Muat ulang halaman.");
+    if (!signal.aborted) res = await send();
+  }
+  if (!res)
+    throw Error("Koneksi terputus atau server belum merespons. Coba lagi.");
+  if (res.status === 204) return undefined;
+  const obj = await res.json().catch(() => null);
+  if (res.status === 401 && token && sessionToken() === token) {
+    sessionStorage.removeItem("session");
+    window.dispatchEvent(new Event("expired"));
+  }
+  if (!res.ok || !obj)
+    throw Error(obj?.error?.message ?? "Layanan tidak tersedia. Coba lagi.");
+  return obj;
+}
 export async function api<T = unknown>(
   path: string,
   method = "GET",
@@ -89,42 +143,36 @@ export async function api<T = unknown>(
   all = false,
 ): Promise<T> {
   const token = sessionToken();
-  const res = await fetch("/api/v1/" + path, {
-    method,
-    cache: "no-store",
-    headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(key ? { "Idempotency-Key": key } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(12000),
-  }).catch(() => {
-    throw Error("Koneksi terputus atau server belum merespons. Coba lagi.");
-  });
-  if (res.status === 204) return undefined as T;
-  const obj = await res.json().catch(() => null);
-  if (res.status === 401 && token && sessionToken() === token) {
-    sessionStorage.removeItem("session");
-    window.dispatchEvent(new Event("expired"));
+  let result = await request(path, method, body, key, token);
+  if (!all || !result?.meta?.nextCursor) return result?.data;
+  const rows: unknown[] = [];
+  const [base, search] = path.split("?");
+  const params = new URLSearchParams(search);
+  const seen = new Set<string>();
+  for (;;) {
+    rows.push(...result.data);
+    const cursor = result.meta?.nextCursor;
+    if (!cursor) return rows as T;
+    if (seen.has(cursor) || sessionToken() !== token)
+      throw Error("Data berubah. Muat ulang halaman.");
+    seen.add(cursor);
+    params.set("cursor", cursor);
+    result = await request(
+      base + "?" + params.toString(),
+      "GET",
+      undefined,
+      undefined,
+      token,
+    );
   }
-  if (!res.ok || !obj)
-    throw Error(obj?.error?.message ?? "Layanan tidak tersedia. Coba lagi.");
-  if (all && obj.meta?.nextCursor) {
-    const next = new URLSearchParams(path.split("?")[1]);
-    next.set("cursor", obj.meta.nextCursor);
-    return [
-      ...obj.data,
-      ...(await api<unknown[]>(
-        path.split("?")[0] + "?" + next.toString(),
-        "GET",
-        undefined,
-        undefined,
-        true,
-      )),
-    ] as T;
-  }
-  return obj.data;
+}
+export async function readPage<T>(
+  path: string,
+  cursor?: string,
+): Promise<{ data: T[]; meta: { nextCursor: string | null } }> {
+  const query = new URLSearchParams({ limit: "20" });
+  if (cursor) query.set("cursor", cursor);
+  return request(path + (path.includes("?") ? "&" : "?") + query);
 }
 export const rp = (v: string | bigint | number | null) =>
   v === null ? "Belum tersedia" : "Rp" + BigInt(v).toLocaleString("id-ID");
@@ -146,25 +194,38 @@ export const pack = (p: Price) =>
     ? unit(p.baseUnit)
     : p.packageQuantityBase + " " + p.baseUnit;
 export function isFresh(p: Price, now = Date.now()) {
+  const age = now - Date.parse(p.observedAt);
   return (
-    p.freshness === "FRESH" && now - Date.parse(p.observedAt) <= 48 * 3600000
+    p.freshness === "FRESH" && age >= 0 && age <= p.freshnessHours * 3600000
   );
 }
-export function priceIndex(prices: Price[]) {
+export function compareUnitPrice(a: Price, b: Price) {
+  const delta =
+    BigInt(a.priceIdr) * BigInt(b.packageQuantityBase) -
+    BigInt(b.priceIdr) * BigInt(a.packageQuantityBase);
+  return delta === 0n
+    ? Date.parse(b.observedAt) - Date.parse(a.observedAt) ||
+        a.merchantId.localeCompare(b.merchantId)
+    : delta < 0n
+      ? -1
+      : 1;
+}
+export function priceIndex(prices: Price[], now = Date.now()) {
   const best = new Map<string, Price>();
   const coverage = new Map<string, number>();
-  const now = Date.now();
+  const latest = new Map<string, number>();
+  const stores = new Map<string, number>();
   for (const p of prices) {
     if (!isFresh(p, now)) continue;
     coverage.set(p.merchantId, (coverage.get(p.merchantId) ?? 0) + 1);
+    stores.set(p.variantId, (stores.get(p.variantId) ?? 0) + 1);
+    latest.set(
+      p.variantId,
+      Math.max(latest.get(p.variantId) ?? 0, Date.parse(p.observedAt)),
+    );
     const old = best.get(p.variantId);
-    if (
-      !old ||
-      BigInt(p.priceIdr) * BigInt(old.packageQuantityBase) <
-        BigInt(old.priceIdr) * BigInt(p.packageQuantityBase)
-    )
-      best.set(p.variantId, p);
+    if (!old || compareUnitPrice(p, old) < 0) best.set(p.variantId, p);
   }
-  return { best, coverage };
+  return { best, coverage, latest, stores };
 }
 export type Run = (fn: () => Promise<void>, message?: string) => void;

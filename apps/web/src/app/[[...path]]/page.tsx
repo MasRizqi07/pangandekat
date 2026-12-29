@@ -26,13 +26,29 @@ export async function generateMetadata({
   params: Promise<{ path?: string[] }>;
 }) {
   const [root, slug] = (await params).path ?? [];
-  const title = !root
-    ? "Harga pangan dan daftar belanja"
-    : slug && ["harga", "pedagang"].includes(root)
-      ? root === "harga"
-        ? "Riwayat harga"
-        : "Harga di toko"
-      : (slug || root).replaceAll("-", " ");
+  const titles: Record<string, string> = {
+    admin: "Moderasi dan audit",
+    "admin/laporan": "Antrean laporan",
+    "admin/pedagang": "Akses toko",
+    "admin/katalog": "Katalog dan wilayah",
+    "akun/laporan": "Laporan saya",
+    "akun/daftar-belanja": "Daftar tersimpan",
+    merchant: "Portal pedagang",
+    "merchant/harga": "Perbarui harga toko",
+    "merchant/riwayat": "Riwayat harga toko",
+    belanja: "Daftar belanja",
+    bandingkan: "Perbandingan harga",
+    harga: "Harga pangan",
+  };
+  const title =
+    titles[[root, slug].filter(Boolean).join("/")] ??
+    (!root
+      ? "Harga pangan dan daftar belanja"
+      : slug && ["harga", "pedagang"].includes(root)
+        ? root === "harga"
+          ? "Riwayat harga"
+          : "Harga di toko"
+        : (slug || root).replaceAll("-", " "));
   return { title: title[0].toUpperCase() + title.slice(1) + " | PanganDekat" };
 }
 export default async function Page({

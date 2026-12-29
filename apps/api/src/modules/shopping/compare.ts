@@ -1,6 +1,6 @@
 import type { Price, Shop } from "../../generated/client";
 import { z } from "zod";
-export const uuid = z.uuid();
+export const uuid = z.uuid().toLowerCase();
 export const positive = z.string().regex(/^[1-9]\d{0,8}$/);
 export const items = z
   .array(z.strictObject({ variantId: uuid, quantityBase: positive }))
@@ -25,8 +25,9 @@ export const comparison = z.strictObject({
     .enum(["GOODS_ESTIMATE", "TOTAL_WITH_TRANSPORT"])
     .default("GOODS_ESTIMATE"),
 });
+export const freshnessHours = 48;
 export const fresh = (date: Date, now: number) =>
-  now - date.getTime() <= 48 * 3600000 && date.getTime() <= now;
+  now - date.getTime() <= freshnessHours * 3600000 && date.getTime() <= now;
 export const line = (p: bigint, r: string, q: number) =>
   (p * BigInt(r) * 2n + BigInt(q)) / (2n * BigInt(q));
 export function compare(
@@ -35,7 +36,16 @@ export function compare(
   prices: Price[],
   now = Date.now(),
 ) {
-  const lookup = new Map(prices.map((p) => [p.merchantId + p.variantId, p]));
+  // The query supplies at most one current observation per shop and variant.
+  const lookup = new Map(
+    prices
+      .filter(
+        (p) =>
+          !p.withdrawn &&
+          ["MERCHANT", "COMMUNITY", "SYNTHETIC"].includes(p.sourceKind),
+      )
+      .map((p) => [p.merchantId + p.variantId, p]),
+  );
   const costs = new Map(
     input.transportEstimates.map((x) => [x.merchantId, x.amountIdr]),
   );
