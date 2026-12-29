@@ -1,5 +1,9 @@
 # Design System | PanganDekat
 
+[Tema terang](docs/screenshots/beranda-ponsel.png) · [Tema gelap](docs/screenshots/malam.png) · [Portal toko](docs/screenshots/merchant.png)
+
+Pertahankan nama bahan pada tombol pembaruan dan label teks untuk kesegaran. Warna status hanya membantu pemindaian. [Laporan pengujian](docs/product/QA-2026-12-29.md) mencatat pasangan warna dan lebar layar yang diperiksa.
+
 > **Navigasi:** [README](README.md) · [Design](Design.md) · [Testing](Testing.md) · [Context](Context.md)
 
 **Version:** 1.1.0 | **Theme:** Fresh, Reliable, Practical (Light & Dark) | **Updated:** 2026-12-25 | **Status:** Implemented in `apps/web/src/app/style.css` · Full Device & Screen-Reader Audit Ongoing

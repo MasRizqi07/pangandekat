@@ -2,7 +2,9 @@
 
 > **Navigasi:** [README](README.md) · [Phase 1 Evidence](docs/product/PHASE1-EVIDENCE.md) · [Pilot Readiness](docs/runbooks/pilot-readiness.md) · [Testing & CI](DevOps.md) · [Security](Security.md)
 
-**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Automated Local & CI Suites Active (Unit, Integration, Synthetic Scale, E2E Chromium & WebKit, A11y, Restore Drill) · Staging & Physical Device QA Pending
+**29 Desember 2026** · [Bukti lokal dan matriks alur](docs/product/QA-2026-12-29.md) · [Runbook Docker](docs/runbooks/pilot-readiness.md) · [Galeri](docs/GALERI.md)
+
+Setelah build, uji dua browser pada demo. Jalankan mutasi admin dan perekaman layar pada database masing-masing. Gunakan `pnpm docs:gallery` untuk memeriksa tata letak dan menjalankan axe, lalu `pnpm check:workspace` untuk menguji tautan, judul tujuan dan berkas PNG. Periksa kembali setiap hasil terhadap commit yang akan dirilis.
 
 ---
 
@@ -23,7 +25,7 @@
 | **Unit Tests** | Node Test Runner (`apps/api/test/compare.test.ts`, `auth.test.ts`) | `pnpm test` | 11 tes: pembulatan `BigInt` half-up, batas 48 jam inklusif, parsial vs lengkap, ongkos `0` vs `null`, normalisasi UUID, validasi issuer HTTPS & JWT `ES256`/`RS256` offline |
 | **Integration Tests** | Node Test Runner (`apps/api/test/api.test.mjs`) + PG 18 riil | `pnpm test:integration` | Perbandingan publik, auth, IDOR daftar belanja, pencabutan keanggotaan toko, *self-approval*, moderasi atomik serentak, paginasi kursor |
 | **Synthetic Scale Test** | `apps/api/test/pilot.mjs` + DB terisolasi `pd_pilot_test_*` | `pnpm test:pilot` | 10 toko × 15 varian × 90 hari = 13.408 observasi, stempel waktu UTC independen, 20 klien serentak, asersi p95 baca publik <700 ms |
-| **E2E & Accessibility** | Playwright 1.66 + `@axe-core/playwright` (`tests/e2e/design.spec.ts`, `site.spec.ts`) | `pnpm test:e2e` & `--browser=webkit` | 17 skenario di Chromium & WebKit: tema terang/gelap + axe, keyboard, cetak daftar, blokir storage, 5 peran, retry laporan idempoten, race condition wilayah, pemulihan proxy |
+| **E2E & Accessibility** | Playwright + axe di [tests/e2e](tests/e2e/flows.spec.ts) | `pnpm test:e2e` dan `pnpm exec playwright test --browser=webkit` | Tema terang/gelap, keyboard, cetak, penyimpanan, peran, pengiriman ulang, wilayah, anggaran, cakupan harga dan paginasi. Baca [matriks QA](docs/product/QA-2026-12-29.md). |
 | **Benchmark & Security** | `scripts/benchmark.mjs` & `pnpm audit` | `pnpm benchmark`, `pnpm audit --prod` | Latensi lokal p50/p95/p99 & pemindaian kerentanan dependensi produksi |
 | **Recovery Drill** | `scripts/restore-local.ps1` | `./scripts/restore-local.ps1` | Custom `pg_dump` -> restore ke DB baru -> validasi 8 agregat data |
 

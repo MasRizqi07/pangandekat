@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD) | PanganDekat
 
+[Contoh alur pembeli](docs/GALERI.md#menghitung-satu-daftar) memperlihatkan tiga bahan, dua toko dalam anggaran dan satu toko di atas batas. Data parsial tetap terlihat ketika pembeli menyaring peringkat.
+
 > **Navigasi:** [README](README.md) · [Context](Context.md) · [Research](Research.md) · [Design](Design.md) · [Backlog](Backlog.md) · [Testing](Testing.md)
 
 **Version:** 1.1.0 | **Owner:** Rizqi | **Updated:** 2026-12-25 | **Status:** Approved Concept · Local MVP Slice Built · User & Field Validation Pending

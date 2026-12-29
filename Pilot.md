@@ -1,5 +1,7 @@
 # Field Validation and Pilot Plan | PanganDekat
 
+[Laporan lokal](docs/product/QA-2026-12-29.md) mencatat hasil skala dan pemulihan simulasi. Gunakan [galeri](docs/GALERI.md) untuk menyiapkan sesi dengan peserta setelah persetujuan lapangan.
+
 > **Navigasi:** [README](README.md) · [Research](Research.md) · [PRD](PRD.md) · [Pilot Readiness Runbook](docs/runbooks/pilot-readiness.md) · [Master Plan](MASTER_IMPLEMENTATION_PLAN.md)
 
 **Version:** 1.0.1 | **Owner:** Product Owner / Research Lead (Rizqi) | **Updated:** 2026-12-25 | **Status:** Protocol Ready · Field Execution Not Started

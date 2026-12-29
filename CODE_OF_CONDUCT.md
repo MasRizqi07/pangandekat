@@ -6,6 +6,8 @@ Kami berkomitmen menciptakan lingkungan kolaborasi yang terbuka, jujur secara te
 
 ## Standar Perilaku yang Diharapkan
 
+Saat meninjau tampilan atau mendiskusikan masalah pengguna, gunakan contoh sintetis dari [galeri proyek](docs/GALERI.md). Hormati privasi peserta dengan menghindari penyebutan identitas atau percakapan pribadi dalam laporan publik.
+
 - Mengutamakan kejelasan fakta, bukti teknis, dan kejujuran dalam berdiskusi serta meninjau kode (*code review*).
 - Mengkritik klaim, desain, keputusan arsitektur, atau implementasi kode secara konstruktif, bukan menyerang individu.
 - Menghormati privasi seluruh partisipan riset, pedagang, dan pengguna dengan tidak pernah membocorkan data pribadi ke issue, PR, log, maupun dokumentasi publik.

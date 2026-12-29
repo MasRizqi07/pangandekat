@@ -2,7 +2,7 @@
 
 > **Navigasi:** [README](README.md) · [Pilot Readiness Runbook](docs/runbooks/pilot-readiness.md) · [Architecture](Architecture.md) · [Security](Security.md) · [Testing](Testing.md)
 
-**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** GitHub Actions CI & Local Restore Drill Active · Cloud Staging/Production Resources Not Yet Provisioned
+**29 Desember 2026** · [Hasil lokal](docs/product/QA-2026-12-29.md) · Verifikasi CI per commit, staging dan produksi dicatat terpisah.
 
 > [!IMPORTANT]
 > Pipeline CI (`.github/workflows/ci.yml`) berjalan otomatis pada setiap `push` dan `pull_request` di Ubuntu + Node 24 + PostgreSQL 18. Infrastruktur cloud (Vercel, Railway, Supabase, Sentry) **belum diprovisioning** dan menunggu persetujuan biaya serta konfigurasi pemilik proyek.
@@ -41,11 +41,11 @@ Sebelum provisioning, verifikasi harga terkini, pilihan wilayah terdekat (Jakart
 
 ## 3. Active GitHub Actions CI Pipeline
 
-Definisi aktual di `.github/workflows/ci.yml` (Node 24, `pnpm@12.8.1`, service `postgres:18`, timeout 20 menit):
+Lihat [workflow CI](.github/workflows/ci.yml) untuk Node 24, `pnpm@12.10.0`, layanan `postgres:18` dan batas 20 menit. Gunakan [Compose lokal](infrastructure/docker/compose.yaml) untuk [latihan pemulihan](docs/runbooks/pilot-readiness.md).
 
 ```mermaid
 flowchart LR
-    C1["Checkout + Node 24\n+ pnpm 12.8.1\n+ Frozen Install"] --> C2["check:workspace\n+ lint + format:check"]
+    C1["Checkout + Node 24<br/>pnpm 12.10.0<br/>Frozen install"] --> C2["check:workspace<br/>lint + format:check"]
     C2 --> C3["typecheck + unit test (11)\n+ build"]
     C3 --> C4["Isolated DB pd_pilot_test_1\nMigrate + test:pilot (13,408 rows)"]
     C4 --> C5["Demo DB Migrate + Seed\n+ Start Server + /health/ready"]

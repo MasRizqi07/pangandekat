@@ -1,5 +1,7 @@
 # Database Design | PanganDekat
 
+[Runbook Docker](docs/runbooks/pilot-readiness.md) memisahkan basis data demo, galeri, mutasi, uji skala dan pemulihan. Dua migrasi yang sama berlaku untuk semuanya. [Verifikasi pemulihan](docs/product/QA-2026-12-29.md) mencakup jumlah baris sembilan tabel.
+
 > **Navigasi:** [README](README.md) · [Architecture](Architecture.md) · [API](API.md) · [Data Engineering](Data_Engineering.md) · [Security](Security.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Baseline Prisma Schema & 2 SQL Migrations Implemented Locally (`001_init`, `002_access`) · Cloud DB Not Yet Provisioned

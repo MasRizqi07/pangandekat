@@ -1,5 +1,9 @@
 # Product UX/UI Design Specification | PanganDekat
 
+[Galeri berdasarkan tugas](docs/GALERI.md) · [Pemeriksaan tampilan](docs/product/QA-2026-12-29.md)
+
+Saat meninjau desain, ikuti satu daftar dari [input jumlah](docs/screenshots/belanja.png) sampai [hasil dengan anggaran](docs/screenshots/anggaran.png). Periksa apakah pengguna bisa menjelaskan selisih harga, data tidak lengkap dan ongkos kosong tanpa bergantung pada warna.
+
 > **Navigasi:** [README](README.md) · [Design System](Design_System.md) · [PRD](PRD.md) · [API](API.md) · [Testing](Testing.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local Web UI Implemented (`apps/web`) · Moderated Usability Validation Pending

@@ -2,13 +2,28 @@
 
 > **Navigasi:** [README](../../README.md) · [DevOps](../../DevOps.md) · [Testing](../../Testing.md) · [Pilot](../../Pilot.md) · [Phase 1 Evidence](../product/PHASE1-EVIDENCE.md)
 
-**Updated:** 2026-12-25 | **Scope:** Verifikasi skala lokal sintetis (`pnpm test:pilot`), penegakan jam UTC PostgreSQL, dan daftar periksa konfigurasi staging non-demo.
+**29 Desember 2026** · [QA lokal](../product/QA-2026-12-29.md) · Database Docker, skala sintetis, pemulihan, galeri, waktu UTC dan konfigurasi staging.
 
 ---
 
 ## 1. Local Synthetic Scale & Auth Verification
 
-Gunakan **Node.js 24** (sama dengan CI), **pnpm 12.8.1**, dan **PostgreSQL 18**.
+Gunakan **Node.js 24** (sama dengan CI), **pnpm 12.10.0**, dan **PostgreSQL 18**.
+
+### Database Docker yang terpisah
+
+Ikuti [instalasi awal](../../README.md#quick-start-lokal). Di PowerShell 7, jalankan skrip dari root. Server web dan API memakai port 3410 dan 3411. Hentikan server lama sebelum berganti database. Perubahan variabel lingkungan hanya memengaruhi proses yang dimulai sesudahnya.
+
+| Perintah | Tujuan |
+|---|---|
+| `./scripts/docker-demo.ps1 up` | Mulai PostgreSQL loopback 55434 dan pilih `pangan_demo`. Volume menyimpan data sampai operator menghapusnya. |
+| `./scripts/docker-demo.ps1 env` | Pilih kembali konfigurasi demo pada terminal baru. |
+| `./scripts/docker-demo.ps1 pilot` | Buat database kosong, migrasikan dan jalankan skala pada port 3412 dengan build API lokal. |
+| `./scripts/docker-demo.ps1 restore` | Dump `pangan_demo` dan pulihkan ke database baru. Bandingkan jumlah baris sembilan tabel saat tidak ada penulisan. Ini tidak membuktikan kesamaan isi tiap kolom. |
+| `./scripts/docker-demo.ps1 operations` | Buat database sintetis sekali pakai untuk mutasi admin. Jalankan `pnpm start`. Di terminal kedua, jalankan `./scripts/docker-demo.ps1 env` dan `node scripts/operations.mjs --synthetic-writes` hanya jika port 3410 melayani database uji tadi. |
+| `./scripts/docker-demo.ps1 gallery` | Buat `pd_gallery_<waktu>` dengan data baru agar observasi belum melewati 48 jam. Jalankan `pnpm start`, lalu `pnpm docs:gallery` di terminal kedua. |
+
+Skrip galeri membuka Chromium pada loopback dan menulis ulang gambar di [galeri](../GALERI.md). Periksa bahwa semua data memang sintetis dan tidak ada catatan pribadi sebelum merekam. Jalankan `pnpm check:workspace` dan tinjau perubahan PNG di Git. Untuk menutup layanan, tekan Ctrl+C di terminal server lalu jalankan `./scripts/docker-demo.ps1 stop`. Database uji dan dump di kontainer tidak dibersihkan otomatis. Jangan menghapus volume atau kunci lama tanpa persetujuan.
 
 ```bash
 pnpm install --frozen-lockfile

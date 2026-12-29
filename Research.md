@@ -1,5 +1,7 @@
 # Research and Problem Evidence | PanganDekat
 
+Untuk uji pemahaman, gunakan [contoh ongkos](docs/GALERI.md#belanja-di-ponsel). Tanyakan toko mana yang bisa dibandingkan jika satu ongkos belum diketahui. Catat alasan peserta sebelum menjelaskan arti kolom kosong. Contoh ini belum diuji pada pengguna lapangan.
+
 > **Navigasi:** [README](README.md) · [Context](Context.md) · [PRD](PRD.md) · [Pilot](Pilot.md) · [Backlog](Backlog.md)
 
 **Version:** 1.0.1 | **Updated:** 2026-12-25 | **Status:** Desk Research Verified · Primary Field Validation Not Yet Performed

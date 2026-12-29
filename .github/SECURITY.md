@@ -1,5 +1,7 @@
 # Kebijakan Keamanan | PanganDekat
 
+Sebelum melampirkan bukti, periksa alamat halaman, isi formulir, pengenal akun dan catatan audit pada tangkapan layar. Reproduksi dengan [data simulasi terpisah](../docs/runbooks/pilot-readiness.md) bila memungkinkan. Jangan unggah berkas lingkungan, log mentah atau dump database ke issue publik.
+
 Keamanan data, integritas harga, dan privasi pengguna merupakan prioritas inti dalam pengembangan **PanganDekat**. Untuk model ancaman lengkap (`T01` sampai `T18`), matriks otorisasi RBAC, dan runbook respons insiden, baca [Security.md](../Security.md).
 
 ---

@@ -1,5 +1,7 @@
 # Data Engineering and Price Intelligence | PanganDekat
 
+[Tampilan harga](docs/GALERI.md#membaca-harga) memisahkan tiga informasi. Toko termurah bisa memiliki observasi yang lebih lama daripada toko lain. Untuk mengurutkan berdasarkan waktu, ambil waktu maksimum semua observasi yang relevan. Bandingkan harga per satuan dengan perkalian silang sebelum pembulatan.
+
 > **Navigasi:** [README](README.md) · [Database](Database.md) · [API](API.md) · [PRD](PRD.md) · [Pilot](Pilot.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Core Normalization, Exact BigInt Comparison & Moderation Pipeline Implemented Locally · Production Field Dataset Not Yet Collected

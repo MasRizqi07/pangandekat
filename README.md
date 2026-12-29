@@ -1,9 +1,9 @@
 <div align="center">
   <img src="apps/web/public/icon.svg" alt="PanganDekat" width="76" height="76" />
   <h1>PanganDekat</h1>
-  <p><strong>Belanja lebih cerdas, hemat, dan terencana.</strong></p>
+  <p><strong>Berapa biaya belanja hari ini di tiap toko?</strong></p>
   <p>
-    Platform Progressive Web App (PWA) berbasis data untuk membantu masyarakat Indonesia membandingkan estimasi harga kebutuhan pokok lintas pedagang lokal, menyusun daftar belanja sesuai anggaran, dan menjaga transparansi sumber serta kebaruan harga.
+    Bandingkan harga satu daftar belanja di beberapa toko. Periksa kapan harga dicatat dan berapa sisa anggaran setelah ongkos perjalanan.
   </p>
 
   <p>
@@ -11,17 +11,13 @@
       <img src="https://github.com/MasRizqi07/pangandekat/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
     </a>
     <img src="https://img.shields.io/badge/Status-Local_MVP_%C2%B7_Synthetic_Data-amber" alt="Status: Local MVP Synthetic Data" />
-    <img src="https://img.shields.io/badge/Version-1.3.0-105939" alt="Version 1.3.0" />
     <img src="https://img.shields.io/badge/Node.js-24_LTS_(CI)-339933?logo=nodedotjs&logoColor=white" alt="Node.js 24" />
-    <img src="https://img.shields.io/badge/pnpm-12.8.1-F69220?logo=pnpm&logoColor=white" alt="pnpm 12.8.1" />
-    <img src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16.5" />
-    <img src="https://img.shields.io/badge/NestJS-12.7-E0234E?logo=nestjs&logoColor=white" alt="NestJS 12.7" />
-    <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18" />
-    <img src="https://img.shields.io/badge/Prisma-7.10-2D3748?logo=prisma&logoColor=white" alt="Prisma 7.10" />
+    <img src="https://img.shields.io/badge/pnpm-12.10.0-F69220?logo=pnpm&logoColor=white" alt="pnpm 12.10.0" />
   </p>
 
   <p>
-    <a href="#fitur-utama">Fitur Utama</a> ·
+    <a href="docs/GALERI.md">Galeri layar</a> ·
+    <a href="#fitur-utama">Fitur</a> ·
     <a href="#arsitektur-sistem">Arsitektur</a> ·
     <a href="#quick-start-lokal">Quick Start</a> ·
     <a href="#verifikasi--evidence-gate">Verifikasi</a> ·
@@ -30,8 +26,20 @@
   </p>
 </div>
 
+[![Papan harga PanganDekat dengan pencarian dan empat bahan di Surabaya, data simulasi](docs/screenshots/beranda.png)](docs/GALERI.md)
+
 > [!IMPORTANT]
-> **Status Proyek (25 Desember 2026):** MVP lokal dengan data sintetis (`LOCAL_DEMO=yes`) dan verifikasi CI otomatis sudah berjalan. Wawancara lapangan (`PD-001` sampai `PD-006`), clearance merek dan domain, izin sumber resmi (PIHPS/Bapanas), autentikasi OTP/JWKS live Supabase, deployment staging, dan pilot pengguna Surabaya (`PD-033` sampai `PD-034`) **belum selesai**. Repositori ini bukan produk produksi aktif dan seluruh angka demo bersifat simulasi.
+> **Demo lokal dengan data sintetis.** Nama toko, harga, akun, dan waktu di gambar berasal dari simulasi. Lihat [hasil QA 29 Desember](docs/product/QA-2026-12-29.md) dan [syarat pilot](Pilot.md) sebelum menilai kesiapan rilis.
+
+## Belanja dengan batas Rp53.500
+
+Dalam [contoh ini](docs/screenshots/bandingkan.png), pembeli memasukkan 1 kg beras, 1 kg telur, dan 250 g bawang merah. Dua dari tiga toko dengan harga lengkap masuk anggaran sebelum ongkos. Ongkos kosong tetap berarti belum diketahui. Masukkan angka nol untuk perjalanan gratis.
+
+| Cek harga | Atur jumlah | Masukkan ongkos |
+|:---:|:---:|:---:|
+| [![Papan harga dalam tema gelap](docs/screenshots/malam.png)](docs/screenshots/malam.png) | [![Tiga bahan dan kontrol jumlah](docs/screenshots/belanja-ponsel.png)](docs/screenshots/belanja-ponsel.png) | [![Ongkos berbeda untuk setiap toko](docs/screenshots/ongkos.png)](docs/screenshots/ongkos.png) |
+
+[Semua halaman dan peran](docs/GALERI.md) · [Rencana implementasi](docs/product/IMPLEMENTATION-PLAN.md) · [Cara menjalankan QA](Testing.md)
 
 ---
 
@@ -92,7 +100,7 @@ flowchart LR
 
 | Lapisan | Teknologi | Versi Terverifikasi | Peran |
 |---|---|---|---|
-| **Monorepo** | pnpm + Turborepo | `pnpm 12.8.1` · `turbo 2.11.17` | Manajemen workspace 8 paket privat |
+| **Monorepo** | pnpm + Turborepo | `pnpm 12.10.0` · `turbo 2.11.17` | Manajemen workspace 8 paket privat |
 | **Frontend & PWA** | Next.js + React + TypeScript | `Next.js 16.5.3` · `React 19.3.1` · `TS ~5.9.3` | UI mobile-first, SSR/CSR, manifest PWA, tema terang/gelap |
 | **Tipografi & Ikon** | Fontsource + Lucide | `Fraunces` · `Plus Jakarta Sans` · `lucide-react 1.94.0` | Tipografi angka tabular dan ikon antarmuka |
 | **Backend API** | NestJS + Express + Zod | `NestJS 12.7.3` · `Express 5.3.0` · `Zod 4.6.7` | REST API `/api/v1`, validasi ketat, rate limit, `helmet` |
@@ -117,11 +125,12 @@ pangandekat/
 │   ├── eslint-config/          # Konfigurasi ESLint workspace
 │   └── tsconfig/               # Konfigurasi TypeScript strict workspace
 ├── docs/
-│   ├── product/                # Bukti verifikasi teknis (PHASE1-EVIDENCE.md)
+│   ├── screenshots/            # PNG dari browser lokal untuk README dan galeri
+│   ├── product/                # Rencana implementasi, hasil QA dan bukti Phase 1
 │   └── runbooks/               # Runbook staging, jam UTC, dan uji skala (pilot-readiness.md)
 ├── scripts/                    # Utilitas workspace, DB lokal Windows, restore drill, server & benchmark
 ├── tests/e2e/                  # Pengujian browser Playwright (design.spec.ts, site.spec.ts)
-├── infrastructure/docker/      # Direktori cadangan konfigurasi kontainer lokal
+├── infrastructure/docker/      # PostgreSQL 18 untuk demo dan pengujian
 └── .github/                    # Workflow CI GitHub Actions, template issue/PR, kebijakan keamanan
 ```
 
@@ -131,9 +140,24 @@ pangandekat/
 
 ### Prasyarat
 
-- **Node.js 24 LTS** (target resmi GitHub Actions CI; pengujian lokal Windows juga berjalan pada Node 26.12.1 dengan peringatan versi dari Prisma)
-- **pnpm 12.8.1** (`corepack enable` atau `npm i -g pnpm@12.8.1`)
-- **PostgreSQL 18** terpasang secara lokal
+- **Node.js 24 LTS** untuk mengikuti GitHub Actions. [Pengujian lokal 29 Desember](docs/product/QA-2026-12-29.md) menggunakan Node 22.23.4.
+- **pnpm 12.10.0** (`corepack enable` atau `npm i -g pnpm@12.10.0`)
+- **Docker Desktop** dengan Compose atau PostgreSQL 18 lokal
+
+### Demo dengan Docker dan PowerShell 7
+
+Pilih satu cara menjalankan PostgreSQL. Kedua cara memakai port 55434. Jalankan dari root repo di terminal yang sama. Compose menjalankan database, sedangkan Node menjalankan web dan API.
+
+```powershell
+pnpm install --frozen-lockfile
+./scripts/docker-demo.ps1 up
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+Buka [PanganDekat lokal](http://127.0.0.1:3410). Jalankan seed hanya pada database kosong. Saat membuka terminal baru, ulangi `./scripts/docker-demo.ps1 up` lalu `pnpm start` jika build sudah ada. Tekan Ctrl+C dan jalankan `./scripts/docker-demo.ps1 stop` untuk menghentikan layanan tanpa menghapus volume. Skrip menyimpan kunci di `.private/docker-demo.key` dan tidak menimpa `.env`. Lihat [runbook](docs/runbooks/pilot-readiness.md) untuk database terpisah bagi galeri, pengujian dan pemulihan.
 
 ### Menjalankan Demo di Windows (PowerShell)
 
@@ -162,7 +186,7 @@ Setelah server aktif, buka **[http://127.0.0.1:3410](http://127.0.0.1:3410)**.
 |---|---|---|
 | **Web PWA (Next.js)** | `http://127.0.0.1:3410` | Meneruskan `/api/v1/*` ke server API lokal |
 | **REST API (NestJS)** | `http://127.0.0.1:3411/api/v1` | Terikat ke loopback saja pada mode demo |
-| **PostgreSQL 18** | `127.0.0.1:55434` | Cluster lokal terpisah di `.private/pg` (sesi UTC) |
+| **PostgreSQL 18** | `127.0.0.1:55434` | Volume Docker atau cluster di `.private/pg` dengan sesi UTC |
 
 <details>
 <summary><strong>Menjalankan ulang setelah restart &amp; menghentikan layanan</strong></summary>
@@ -210,7 +234,7 @@ Pada mode `LOCAL_DEMO=yes`, aplikasi menyediakan 5 persona simulasi (`Pengguna`,
 
 | Persona Demo | Peran Server | Skenario Pengujian Utama |
 |---|---|---|
-| **Tamu (tanpa login)** | Publik | Pilih wilayah Surabaya, filter komoditas, lihat riwayat 30 hari, atur gram/ml dan anggaran, bandingkan toko lengkap vs parsial, ubah ongkos kirim, lalu cetak daftar belanja. |
+| **Tamu (tanpa login)** | Publik | Pilih Surabaya, saring bahan, lihat riwayat 30 hari, atur jumlah dan anggaran, bandingkan cakupan toko, ubah ongkos perjalanan, lalu cetak daftar. |
 | **Pengguna** | `USER` | Simpan/ubah/arsipkan daftar belanja sendiri, kirim laporan harga baru (berstatus `PENDING`), dan ajukan permintaan privasi. |
 | **Pedagang** | `USER` + anggota toko aktif | Perbarui harga hanya pada toko yang ditugaskan (`PATCH /merchants/:id/prices`) dan lihat riwayat pembaruan toko sendiri. |
 | **Moderator** | `MODERATOR` | Tinjau antrean laporan komunitas, setujui atau tolak dengan alasan wajib. Pembuat laporan tidak dapat menyetujui laporannya sendiri. |
@@ -247,15 +271,16 @@ pnpm audit --prod
 
 | Suite | Perintah | Cakupan Utama |
 |---|---|---|
-| **Workspace & Docs** | `pnpm check:workspace` | Memvalidasi 8 paket privat `@pangandekat/*`, UTF-8 19 dokumen baseline, validitas seluruh tautan Markdown lokal, dan inventaris Turbo. |
+| **Workspace & Docs** | `pnpm check:workspace` | Memeriksa paket privat, UTF-8, jalur lokal, tautan ke judul dan berkas PNG galeri. |
+| **Galeri** | `pnpm docs:gallery` | Merekam ulang layar, memeriksa lebar halaman dan menjalankan axe. Gunakan [database khusus](docs/runbooks/pilot-readiness.md). |
 | **Unit Tests** | `pnpm test` | 11 kasus uji: validasi issuer HTTPS & verifikasi JWT `ES256`/`RS256` offline (`auth.test.ts`), aritmetika `BigInt` half-up, batas tepat 48 jam, ongkos nol vs kosong, seri deterministik, dan normalisasi UUID (`compare.test.ts`). |
 | **Integration Tests** | `pnpm test:integration` | Alur penuh pada DB terisolasi: perbandingan publik, auth, isolasi kepemilikan daftar, pencabutan keanggotaan, moderasi atomik anti-duplikat, dan paginasi kursor (`api.test.mjs`). |
 | **Synthetic Pilot Scale** | `pnpm test:pilot` | 10 toko × 15 varian × 90 hari = 13.408 observasi sintetis dengan stempel waktu PostgreSQL UTC independen; 20 klien serentak memverifikasi p95 baca publik <700 ms (lihat [pilot-readiness.md](docs/runbooks/pilot-readiness.md)). |
-| **Browser E2E & A11y** | `pnpm test:e2e` & `--browser=webkit` | 17 skenario di Chromium dan WebKit: tema terang/gelap, kontrol keyboard, cetak daftar, blokir storage browser, alur 5 peran, anti-duplikat retry laporan, race condition ganti wilayah, dan audit `@axe-core/playwright`. |
+| **Browser E2E & A11y** | `pnpm test:e2e` & `--browser=webkit` | Tema, keyboard, cetak, anggaran, urutan harga, data terlambat, perpindahan wilayah, otorisasi, paginasi dan axe. |
 | **Recovery Drill (Windows)** | `./scripts/restore-local.ps1` | Dump format custom dan restore ke database pemulihan baru, lalu membandingkan 8 agregat data tanpa menimpa database sumber. |
 
 > [!TIP]
-> CI GitHub Actions (`.github/workflows/ci.yml`) secara otomatis menjalankan seluruh pemeriksaan di atas pada Node 24 dan PostgreSQL 18 di setiap `push` dan `pull_request`, termasuk uji skala sintetis 13.408 baris, Chromium, dan WebKit. Catatan bukti teknis tersedia di [docs/product/PHASE1-EVIDENCE.md](docs/product/PHASE1-EVIDENCE.md).
+> [Workflow CI](.github/workflows/ci.yml) memakai Node 24 dan PostgreSQL 18 untuk pemeriksaan statis, build, unit, skala sintetis, integrasi, Chromium dan WebKit. Audit dependensi, benchmark, galeri dan pemulihan Docker dijalankan terpisah. Cocokkan hasil CI dengan SHA cabang yang ditinjau.
 
 ---
 
@@ -330,6 +355,7 @@ Lihat catatan lengkap di [CHANGELOG.md](CHANGELOG.md).
 
 | Versi | Tanggal | Ringkasan |
 |---|---|---|
+| **Belum dirilis** | 2026-12-29 | Filter anggaran, urutan waktu dan cakupan toko, portal pedagang, paginasi privat, Docker dan [galeri](docs/GALERI.md) |
 | **1.3.0** | 2026-12-25 | Pembaruan menyeluruh dokumentasi GitHub, diagram Mermaid, rekonsiliasi skema/API aktual, serta panduan kontribusi dan template komunitas |
 | **1.2.1** | 2026-12-22 | Penguatan perbandingan regional, paginasi kursor, jaminan UTC PostgreSQL, uji skala sintetis 13.408 baris, dan pemulihan proxy read sementara |
 | **1.2.0** | 2026-12-22 | Papan harga responsif, tema terang/gelap, riwayat toko, estimasi dan cetak daftar, portal peran, serta verifikasi Chromium dan WebKit |

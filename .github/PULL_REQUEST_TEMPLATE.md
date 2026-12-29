@@ -28,6 +28,12 @@
 - [ ] `pnpm test:e2e` & WebKit (exit code: `___` atau `N/A`)
 - [ ] `pnpm audit --prod` (exit code: `___` atau `N/A`)
 
+Untuk perubahan tampilan atau dokumentasi, tautkan berkas di `docs/GALERI.md` dan catat hasil berikut.
+
+- [ ] `pnpm docs:gallery` pada database khusus, hasil axe dan lebar halaman
+- [ ] Gambar baru diperiksa untuk memastikan tidak ada data pribadi, rahasia, atau catatan uji yang tidak relevan
+- [ ] Perubahan visual ditinjau di ponsel dan desktop, termasuk kondisi kosong atau gagal bila berlaku
+
 ```text
 Tempelkan ringkasan log mentah yang relevan di sini (tanpa token, kunci, atau PII).
 ```

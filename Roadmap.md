@@ -1,5 +1,7 @@
 # Overall Development Roadmap | PanganDekat
 
+Status P0 per 29 Desember tersedia di [laporan pengujian](docs/product/QA-2026-12-29.md). Gunakan [syarat lapangan](Pilot.md) sebelum memulai P1.
+
 > **Navigasi:** [README](README.md) · [Backlog](Backlog.md) · [Pilot](Pilot.md) · [Master Plan](MASTER_IMPLEMENTATION_PLAN.md) · [PRD](PRD.md)
 
 **Version:** 1.1.0 | **Project Owner:** Rizqi | **Updated:** 2026-12-25 | **Status:** Local MVP Built (`M3`–`M8` Local Slice) · `M0` Discovery, Staging & Pilot Release Approval Open

@@ -2,7 +2,7 @@
 
 > **Navigasi:** [README](README.md) · [PRD](PRD.md) · [Research](Research.md) · [Architecture](Architecture.md) · [Backlog](Backlog.md) · [Pilot](Pilot.md)
 
-**Version:** 1.1.0 | **Updated:** 2026-12-25 | **Lifecycle:** Local MVP (Synthetic Data) · Field Discovery & Pilot Pending
+**29 Desember 2026** · MVP lokal dengan data sintetis · Riset lapangan dan pilot masih terbuka.
 
 > [!IMPORTANT]
 > Implementasi lokal berbasis data sintetis (`LOCAL_DEMO=yes`) berjalan untuk memvalidasi mekanisme teknis inti lebih awal atas persetujuan pemilik proyek. Namun, riset lapangan (`PD-001` sampai `PD-006`), clearance merek/domain, izin sumber eksternal, autentikasi live Supabase, staging, dan pilot Surabaya tetap berstatus **terbuka**.
@@ -107,7 +107,7 @@ Setiap operasi berdampak destruktif, migrasi produksi, penghapusan data nyata, a
 
 ## 7. Working Environment & Deployment Target
 
-- **Workspace:** monorepo `pnpm@12.8.1` + `turbo@2.11.17` dengan `apps/web`, `apps/api`, `apps/worker` (cadangan P1), serta 6 shared packages (`ui`, `types`, `validation`, `api-client`, `eslint-config`, `tsconfig`).
+- Monorepo menggunakan `pnpm@12.10.0` dan `turbo@2.11.17` dengan `apps/web`, `apps/api`, `apps/worker` (cadangan P1) serta enam paket bersama. [Galeri](docs/GALERI.md) dan [hasil QA terbaru](docs/product/QA-2026-12-29.md) mendokumentasikan demo Docker lokal.
 - **Standar kode:** TypeScript strict, ESLint, Prettier, Conventional Commits, API terversi `/api/v1`, migrasi SQL terkelola, dan setup lokal deterministik.
 - **Target deployment cloud (belum diprovisioning):** Vercel (web), Railway (API/worker), Supabase (PostgreSQL, Auth, Storage privat). Hindari Redis, antrean terdistribusi, PostGIS, atau Kubernetes sebelum terukur kebutuhannya.
 

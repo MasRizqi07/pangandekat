@@ -1,5 +1,7 @@
 # Security, Privacy and Threat Model | PanganDekat
 
+[Uji akses dan mutasi sintetis](docs/product/QA-2026-12-29.md) mencakup alur anggota toko dan penarikan harga. Gunakan database terpisah untuk rekaman. Tinjau gambar akun dan riwayat sebelum publikasi karena label simulasi saja tidak menjamin isi bebas data pribadi.
+
 > **Navigasi:** [README](README.md) · [Security Policy](.github/SECURITY.md) · [Architecture](Architecture.md) · [Database](Database.md) · [API](API.md) · [Testing](Testing.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Core Local Controls & Offline Auth Verification Implemented · Live Staging Auth, External Audit & Privacy Notice Finalization Pending

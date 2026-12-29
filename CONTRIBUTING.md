@@ -37,7 +37,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-- Gunakan **Node.js 24 LTS** (target CI), **pnpm 12.8.1**, dan **PostgreSQL 18**.
+- Gunakan **Node.js 24 LTS** (target CI), **pnpm 12.10.0**, dan **PostgreSQL 18**. Jika tampilan berubah, periksa [galeri](docs/GALERI.md) dan [prosedur perekaman](docs/runbooks/pilot-readiness.md) sebelum membuat PR.
 - Jangan pernah commit file `.env`, folder `.private/`, kunci privat (`*.pem`, `*.key`), atau log pengujian lokal (`*.log`).
 
 ---

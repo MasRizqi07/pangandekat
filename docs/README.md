@@ -1,5 +1,9 @@
 # Dokumentasi Teknis Tambahan | PanganDekat
 
+[![Papan harga dan pencarian bahan](screenshots/beranda.png)](GALERI.md)
+
+[Galeri semua rute](GALERI.md) · [Rencana F0 sampai F5](product/IMPLEMENTATION-PLAN.md) · [QA lokal 29 Desember](product/QA-2026-12-29.md) · [Menjalankan Docker](runbooks/pilot-readiness.md)
+
 Direktori `docs/` menyimpan runbook operasional, bukti verifikasi teknis, serta ruang ekspansi dokumentasi terperinci per domain. Seluruh **19 dokumen baseline utama** proyek tetap ditempatkan di root repositori agar langsung terlihat dan diverifikasi otomatis oleh `pnpm check:workspace`.
 
 ---
@@ -8,7 +12,10 @@ Direktori `docs/` menyimpan runbook operasional, bukti verifikasi teknis, serta 
 
 | Subdirektori / Berkas | Deskripsi | Status |
 |---|---|---|
-| [docs/product/PHASE1-EVIDENCE.md](product/PHASE1-EVIDENCE.md) | Rekaman bukti audit, log terminal mentah, benchmark lokal, dan hasil restore drill Phase 1 | Aktif (Terverifikasi 2026-12-22) |
+| [Galeri](GALERI.md) | 27 tangkapan layar menurut tugas, peran dan ukuran layar | Demo sintetis |
+| [Rencana eksekusi](product/IMPLEMENTATION-PLAN.md) | F0 sampai F5 dan kriteria selesai | 29 Desember 2026 |
+| [Hasil QA](product/QA-2026-12-29.md) | Perintah, kegagalan awal, pengujian ulang dan batas hasil | Lokal |
+| [Bukti Phase 1](product/PHASE1-EVIDENCE.md) | Rekaman audit, log, benchmark lokal dan latihan pemulihan | Arsip 22 Desember 2026 |
 | [docs/runbooks/pilot-readiness.md](runbooks/pilot-readiness.md) | Runbook verifikasi skala pilot sintetis (13.408 baris), penegakan UTC PostgreSQL, dan konfigurasi staging non-demo | Aktif |
 | `docs/adr/` | Ruang arsip ADR detail tambahan pasca-baseline ([ADRs.md](../ADRs.md) di root) | Siap pakai |
 | `docs/api/` | Ruang spesifikasi OpenAPI terbitan dan contoh kontrak ([API.md](../API.md) di root) | Menunggu publikasi OpenAPI |

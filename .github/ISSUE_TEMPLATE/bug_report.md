@@ -23,6 +23,8 @@ assignees: ""
 - **OS & Browser:** (mis. Windows 11 / Ubuntu 24.04 · Chromium / WebKit / Mobile 390px)
 - **Node.js / pnpm / PostgreSQL:** `...`
 - **Mode:** `LOCAL_DEMO=yes` / lainnya
+- **Untuk masalah tampilan** tulis rute, peran simulasi, ukuran layar, tema dan langkah terakhir. Sebutkan nama gambar di `docs/GALERI.md` bila relevan.
+- **Untuk selisih harga** sertakan jumlah, satuan, umur harga dan ongkos sintetis. Bedakan ongkos nol dari kolom kosong.
 
 ## Langkah Reproduksi
 

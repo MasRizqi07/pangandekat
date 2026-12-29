@@ -7,6 +7,13 @@ Seluruh perubahan penting pada proyek **PanganDekat** dicatat di dokumen ini. Fo
 
 ---
 
+## Belum dirilis · 29 Desember 2026
+
+- Papan harga menampilkan cakupan toko. Urutan terbaru mengikuti waktu pengamatan, terpisah dari harga satuan terendah.
+- Pembeli dapat menyaring peringkat sesuai anggaran. Pedagang dapat memilih bahan yang perlu diperbarui dari portal.
+- Halaman admin memisahkan antrean, katalog, dan akses. Empat endpoint privat mendukung kursor. Lihat [kontrak API](API.md).
+- PostgreSQL Docker, uji operasi sintetis, [galeri](docs/GALERI.md), serta [hasil pemeriksaan](docs/product/QA-2026-12-29.md) tersedia di repo. Versi pnpm dikunci di 12.10.0 mengikuti [GHSA-jg5c-8mvg-5wph](https://github.com/advisories/GHSA-jg5c-8mvg-5wph).
+
 ## [1.3.0] - 2026-12-25
 
 ### Ditambahkan

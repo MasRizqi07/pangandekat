@@ -1,5 +1,7 @@
 # System Architecture | PanganDekat
 
+Di web, indeks harga menghitung waktu terbaru, jumlah toko dan harga setara per bahan secara terpisah. API tetap menentukan peringkat daftar dan akses privat. [Alur pengguna](docs/GALERI.md) · [Kontrak](API.md)
+
 > **Navigasi:** [README](README.md) · [ADRs](ADRs.md) · [Database](Database.md) · [API](API.md) · [Data Engineering](Data_Engineering.md) · [Security](Security.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local Modular Monolith Implemented (`apps/web` + `apps/api`) · Cloud Staging/Production Not Yet Deployed

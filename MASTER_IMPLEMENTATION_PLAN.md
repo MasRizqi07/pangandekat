@@ -1,5 +1,7 @@
 # Master Implementation Plan | PanganDekat
 
+[Eksekusi F0–F5](docs/product/IMPLEMENTATION-PLAN.md) dan [hasil lokal](docs/product/QA-2026-12-29.md) melengkapi rencana induk. Gerbang penelitian dan izin pilot tetap berlaku.
+
 > **Navigasi:** [README](README.md) · [Backlog](Backlog.md) · [Pilot](Pilot.md) · [Phase 1 Evidence](docs/product/PHASE1-EVIDENCE.md) · [Pilot Readiness Runbook](docs/runbooks/pilot-readiness.md)
 
 **Baseline Awal:** 22 Desember 2026 (`5d70944`) | **Pembaruan Status:** 25 Desember 2026 (`8560e7b`) | **Status:** Phase 1 & Penguatan Teknis Lokal Selesai · Riset Lapangan, Staging Cloud & Pilot Terbuka

@@ -1,5 +1,7 @@
 # Implementation Backlog | PanganDekat
 
+Lihat [pemetaan tugas ke tahap dan uji](docs/product/IMPLEMENTATION-PLAN.md) dan [bukti per tahap](docs/product/QA-2026-12-29.md). Cakupan uji lokal belum menutup pekerjaan lapangan.
+
 > **Navigasi:** [README](README.md) · [Roadmap](Roadmap.md) · [PRD](PRD.md) · [Master Plan](MASTER_IMPLEMENTATION_PLAN.md) · [Phase 1 Evidence](docs/product/PHASE1-EVIDENCE.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** Local MVP Slice & Synthetic Scale Verified · Discovery, Live Provider & Pilot Gates Open

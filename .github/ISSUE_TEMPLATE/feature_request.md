@@ -10,6 +10,8 @@ assignees: ""
 
 <!-- Jelaskan masalah nyata pengguna/pedagang/moderator yang ingin diselesaikan. -->
 
+Sebutkan peran, halaman dan tindakan yang sulit diselesaikan. Gunakan contoh sintetis dari `docs/GALERI.md` jika tersedia. Tandai asumsi yang masih perlu ditanyakan kepada pengguna.
+
 ## Prioritas & Referensi Dokumen
 
 - **Prioritas usulan:** `P0 (Inti Pilot)` / `P1 (Pasca-Pilot)` / `P2` / `P3`

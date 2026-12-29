@@ -1,5 +1,7 @@
 # Architecture Decision Records (ADRs) | PanganDekat
 
+[Rencana P0](docs/product/IMPLEMENTATION-PLAN.md) memakai keputusan yang ada. Indeks harga di web dihitung dari respons publik. Tidak ada penyimpanan turunan baru atau layanan tambahan.
+
 > **Navigasi:** [README](README.md) · [Architecture](Architecture.md) · [Database](Database.md) · [API](API.md) · [Security](Security.md)
 
 **Version:** 1.1.0 | **Updated:** 2026-12-25 | **Status:** 16 Baseline Decisions Recorded · Local Implementation Follows Baseline
